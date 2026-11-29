@@ -9,8 +9,7 @@
   const STR = {
     tab: ["Learn", "לימוד"],
     title: ["Learn", "לימוד"],
-    sub: ["Courses and short lessons on every topic: a video, the idea, an example and practice.", "קורסים ושיעורים קצרים בכל הנושאים: סרטון, הסבר, דוגמה ותרגול."],
-    heNote: ["The lessons are in Hebrew for now.", ""],
+    sub: ["Courses on every topic, with full lessons like a real class: a video that explains and draws, worked examples, practice stops and a summary.", "קורסים בכל הנושאים, עם שיעורים מלאים כמו בכיתה: סרטון שמסביר ומשרטט, דוגמאות פתורות, עצירות לתרגול וסיכום."],
     cont: ["Continue where you stopped", "המשך מאיפה שעצרת"],
     start: ["Start here", "מתחילים מכאן"],
     all: ["All", "הכל"],
@@ -122,6 +121,17 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
 .lr-poster .big svg{width:34px;height:34px;margin-inline-start:4px;color:var(--c,#3346E0)}
 .lr-poster b{font-size:20px}
 .lr-poster small{opacity:.85;font-size:14px}
+.lr-prog .chtick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--surface);opacity:.9;pointer-events:none}
+.lr-chaps{position:absolute;inset-block-end:58px;inset-inline-end:10px;z-index:30;background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:10px;display:flex;flex-direction:column;gap:2px;max-height:70%;overflow:auto;min-width:220px}
+.lr-chaps b{font-size:14px;padding:4px 8px 8px}
+.lr-chaps .ch{display:flex;justify-content:space-between;gap:14px;border:0;background:none;color:inherit;font:600 14px/1.3 var(--sans);padding:9px 10px;border-radius:10px;cursor:pointer;text-align:start}
+.lr-chaps .ch:hover,.lr-chaps .ch.now{background:var(--pen-soft);color:var(--pen)}
+.lr-chaps .tm,.lr-chlist .tm{font:600 12px/1 var(--mono);color:var(--muted)}
+.lr-resume{position:absolute;inset-block-end:16px;left:50%;transform:translateX(-50%);border:0;border-radius:999px;padding:10px 18px;font:700 14px/1 var(--sans);background:var(--surface);color:var(--pen);box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap}
+.lr-chlist{display:flex;flex-direction:column;gap:4px}
+.lr-chrow{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 12px;font:600 15px/1.3 var(--sans);cursor:pointer;text-align:start}
+.lr-chrow:hover{border-color:var(--pen)}
+.lr-chrow .tt{flex:1}
 .lr-ctrl{display:flex;align-items:center;gap:10px}
 .lr-ctrl .pb{width:44px;height:44px;border-radius:50%;border:0;background:var(--pen);color:var(--on-pen);display:grid;place-items:center;cursor:pointer;flex:none}
 .lr-ctrl .pb svg{width:20px;height:20px}
@@ -228,6 +238,15 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
 
   // ---------- the panel and the tab ----------
   const panel = document.createElement("section"); panel.id = "learnPanel"; panel.className = "panel learn"; panel.hidden = true;
+  // the lessons follow the app's language: switch their texts, rebuild the classes, and redraw what's open
+  if (typeof Courses !== "undefined" && Courses.setLang) Courses.setLang(lang);
+  document.addEventListener("langchange", () => {
+    if (Courses.setLang) Courses.setLang(lang);
+    TL.clear();
+    if (!panel.hidden) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+    else panel.innerHTML = "";
+    const tb = document.querySelector("[data-learn-tab] span, #tabLearn span"); if (tb) tb.textContent = S("tab");
+  });
   const solveP = $("solvePanel"); solveP.parentNode.insertBefore(panel, solveP);
   const ICON = {
     learn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg>',
@@ -324,7 +343,6 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
   // ---------- home: continue, subjects, courses ----------
   function renderHome(){
     const head = el("div", "phead"); head.append(el("h2", null, S("title")), el("p", "lr-sub", S("sub")));
-    if (lang !== "he") head.append(el("p", "lr-sub", S("heNote")));
     panel.append(head);
     const all = Courses.all(), doneN = all.filter(l => isDone(l.id)).length;
     // continue: the last lesson, or the next one after it once it's done
@@ -386,7 +404,15 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
     panel.append(backBtn(nameOf(c), () => go("course", c.id)));
     const head = el("div", "phead"); head.append(el("h2", null, nameOf(l)), el("p", "lr-sub", c.icon + " " + nameOf(c) + " · " + lessonMeta(l)));
     panel.append(head);
-    panel.append(videoPlayer(l, c));
+    const vp = videoPlayer(l, c); panel.append(vp);
+    const info = timeline(l);
+    if (info.chapters && info.chapters.length > 1) {
+      const sc = el("div", "lr-sec"); sc.append(el("h3", null, "📑 " + pick("The lesson's chapters", "פרקי השיעור")));
+      const ul = el("div", "lr-chlist");
+      info.chapters.forEach((ch, n) => { const b = el("button", "lr-chrow"); b.type = "button"; const tm = el("span", "tm", fmt(vp.chapterStarts[n] || 0)); tm.dir = "ltr";
+        b.append(el("span", "ic", ch.icon), el("span", "tt", ch.title), tm); b.onclick = () => vp.seekTo(vp.chapterStarts[n] || 0); ul.append(b); });
+      sc.append(ul); panel.append(sc);
+    }
     // the idea
     const s1 = el("div", "lr-sec"); s1.append(el("h3", null, "💡 " + S("idea"))); for (const p of l.idea) s1.append(rich("p", "lr-p", p)); panel.append(s1);
     if (l.rules && l.rules.length) {
@@ -462,6 +488,7 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
   // ---------- a drawing for a question, read from its text ----------
   const VISUAL = new Set(["geo", "anal", "func", "kin", "dyn", "elec", "atomc"]);
   function figFor(text, l){
+    if (typeof Courses !== "undefined" && Courses.heOf) text = Courses.heOf(text);
     const t = plain(text).replace(/[−–]/g, "-");
     const nums = [...t.matchAll(/-?\d+(?:\.\d+)?/g)].map(m => +m[0]);
     const ang = {};
@@ -533,51 +560,112 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
     return sc.dur || Math.max(6, Math.min(24, 2.5 + plain(sc.cap).length / 11 + fresh * 1.6 + (sc.fig ? 1.5 : 0) + (sc.intro ? 2 : 0)));
   }
   const TL = new Map();
+  // ---------- a full class (30–45 min): chapters of explanation, worked examples, stops and their solutions ----------
+  const CLASS_MIN = 31.5 * 60, CLASS_MAX = 44 * 60, STOP_T = 40;
+  const fromGen = (l, n) => (typeof ClassGen !== "undefined" && ClassGen.has(l.id)) ? ClassGen.make(l.id, lang, n).map(it => ({ problem: it.q, answer: it.a, rtl: HE.test(it.q), ph: pick("Your answer", "התשובה שלכם"),
+    result: { problem: it.q, answer: it.a, steps: it.steps }, check: v => accept(it, v) })) : [];
+  // a theorem's question, as a stop (with its drawing)
+  const thmItem = t => { const L = lang === "he" ? "he" : "en", a = typeof t.a === "object" ? t.a[L] : String(t.a), v = typeof t.a === "object" ? t.a.v : [t.a];
+    const steps = t.steps.map(x => [L === "he" ? x[0] : Theorems.claimEn(x[0]), L === "he" ? x[1] : x[2]]);
+    return { problem: t.q[L], answer: a, rtl: HE.test(t.q[L]), fig: t.fig, ph: pick("Your answer", "התשובה שלכם"), result: { problem: t.q[L], answer: a, steps }, check: x => accept({ v }, x) }; };
+  // a shape lesson teaches its shape's theorems; a lesson about several shapes, the first two of each (the theorems course has them all)
+  const thmsOf = l => { if (l.theorems) return l.theorems; if (typeof Theorems === "undefined") return [];
+    const sh = Theorems.forLesson(l.id); return sh.reduce((a, s) => a.concat(sh.length > 2 ? s.list.slice(0, 2) : s.list), []); };
   function timeline(l){
-    if (TL.has(l.id)) return TL.get(l.id);
-    const T = [], c = Courses.course(l.course);
+    const key = l.id + "|" + lang;
+    if (TL.has(key)) return TL.get(key);
+    const T = [], c = Courses.course(l.course), chapters = [], P = (en, he) => pick(en, he);
     const scene = o => T.push(Object.assign({ type: "scene" }, o));
     const check = it => { if (it) T.push({ type: "check", item: it }); };
-    const total = () => T.reduce((a, x) => a + sceneDur(x), 0);
-    function worked(q, steps, ans, label){
+    const videoT = () => T.reduce((a, x) => a + sceneDur(x), 0);
+    const classT = () => videoT() + T.filter(x => x.type === "check").length * STOP_T;
+    const chapter = (icon, en, he, capEn, capHe) => { chapters.push({ title: P(en, he), icon, i: T.length }); scene({ intro: true, icon, title: P(en, he), cap: P(capEn, capHe), chap: true }); };
+    function worked(q, steps, ans, label, fig, think){
       steps = (steps || []).filter(s => s && s[0]); if (!q || !steps.length) return;
-      const fig = figFor(q, l) || lessonFig(l);
+      fig = fig || figFor(q, l) || lessonFig(l);
       const put = o => scene(Object.assign(fig ? { fig, keepFig: true } : {}, o));
-      put({ cap: label + ": נפתור יחד, צעד אחרי צעד.", show: [q], head: true });
+      if (think) put({ cap: P("Try it yourself first. Take a few seconds and think about the first step.", "נסו לבד קודם. קחו כמה שניות ותחשבו מה הצעד הראשון."), show: [q, "⏳"], keep: 1, head: true, dur: 9 });
+      put({ cap: label + P(": let's solve it together, step by step.", ": נפתור יחד, צעד אחרי צעד."), show: [q], head: true });
       steps.forEach((st, i) => {
-        const from = Math.max(0, i - 2);                    // the question, and the last few steps
-        put({ cap: plain(st[1]) || "ממשיכים לצעד הבא.", show: [q].concat(steps.slice(from, i + 1).map(x => x[0])), keep: 1 + (i - from), head: true });
+        const from = Math.max(0, i - 2);
+        put({ cap: plain(st[1]) || P("On to the next step.", "ממשיכים לצעד הבא."), show: [q].concat(steps.slice(from, i + 1).map(x => x[0])), keep: 1 + (i - from), head: true });
       });
-      put({ cap: "וזאת התשובה. שווה לעצור רגע ולוודא שכל צעד ברור.", show: [q, "✓ " + plain(ans)], keep: 1, head: true });
+      put({ cap: P("And that's the answer. Pause for a moment and make sure every step is clear.", "וזאת התשובה. שווה לעצור רגע ולוודא שכל צעד ברור."), show: [q, "✓ " + plain(ans)], keep: 1, head: true });
     }
+    // a stop, then (in a class) the teacher goes over its solution
+    const stopAndSolve = (it, label) => { if (!it) return; check(it); if (it.result && it.result.steps && it.result.steps.length) worked(it.problem, it.result.steps, it.answer, label || P("The solution", "הפתרון"), it.fig); };
+    // the questions for this lesson: new ones from its topic, its own, and more made for a class
+    let pool = generated(l, 26).concat(fromGen(l, 24));
+    const own = fixed(l); if (pool.length < 20) pool = pool.concat(own, own.length ? fromGen(l, 0) : []);
+    const seen = new Set(); pool = pool.filter(x => x && x.problem && !seen.has(x.problem) && seen.add(x.problem));
+    let k = 0; const next = () => pool.length ? pool[k++ % pool.length] : null;
+    const thms = thmsOf(l);
+    const idx = Courses.all().indexOf(l), prev = idx > 0 ? Courses.all()[idx - 1] : null, nextL = Courses.all()[idx + 1];
+
+    // 1. opening
+    chapters.push({ title: P("Opening", "פתיחה"), icon: "👋", i: 0 });
     scene({ intro: true, cap: l.why, title: nameOf(l), icon: c.icon });
+    scene({ cap: P("Today's plan: the explanation, worked examples, then you practise, a challenge, and a summary. Whenever the lesson stops, try to solve it yourself.", "התוכנית להיום: הסבר, דוגמאות פתורות, ואז אתם מתרגלים, אתגר וסיכום. בכל פעם שהשיעור עוצר, נסו לפתור לבד."),
+      show: (thms.length ? thms.map(t => t[lang === "he" ? "he" : "en"]) : (l.rules || [])).slice(0, 4) });
+    // 2. warm-up on the previous lesson of the course
+    if (prev && prev.course === l.course) {
+      const pp = generated(prev, 2).concat(fromGen(prev, 2), fixed(prev)).filter(Boolean).slice(0, 2);
+      if (pp.length) {
+        chapter("🔁", "Warm-up", "חזרה", "First, a quick warm-up on the last lesson: " + nameOf(prev) + ".", "קודם, חזרה קצרה על השיעור הקודם: " + nameOf(prev) + ".");
+        pp.forEach(it => stopAndSolve(it, P("Warm-up solution", "פתרון החזרה")));
+      }
+    }
+    // 3. the explanation
+    chapter("💡", "The explanation", "ההסבר", "Now the main idea. Watch the drawing, and copy the important lines into your notebook.", "עכשיו הרעיון המרכזי. שימו לב לשרטוט, והעתיקו למחברת את השורות החשובות.");
     for (const sc of l.video) scene(sc);
     for (const p of l.idea) scene({ cap: plain(p), show: bits(p).slice(0, 3) });
-    if (l.rules && l.rules.length) scene({ cap: "את זה כדאי לזכור. אפשר לעצור את הסרטון ולהעתיק למחברת.", show: l.rules.slice(0, 4) });
-    worked(l.example.q, l.example.steps, l.example.a, "דוגמה פתורה");
-    const pool = generated(l, 9).concat(fixed(l));
-    let k = 0;
-    scene({ cap: "✋ עכשיו תורכם. הסרטון יעצור ותקבלו שאלה. נסו לפתור לבד, ואז לחצו בדיקה.", show: [] , stop: true });
-    check(pool[k++]);
-    const ex2 = pool[k++];
-    if (ex2 && ex2.result) worked(ex2.problem, ex2.result.steps, ex2.answer, "עוד דוגמה");
-    check(pool[k++]);
-    scene({ cap: "טעות נפוצה. הרבה תלמידים נופלים בזה, אז כדאי לשים לב.", show: ["✗ " + l.mistake.wrong] });
-    scene({ cap: plain(l.mistake.why), show: ["✗ " + l.mistake.wrong, "✓ " + l.mistake.right], keep: 1 });
-    // more examples and stops until the video teaches for at least 3 minutes (the summary and last stop add ~20 s)
-    while (total() < MIN_VIDEO - 6 && k < pool.length) {
-      const ex = pool[k++];
-      if (ex && ex.result) worked(ex.problem, ex.result.steps, ex.answer, "דוגמה נוספת");
-      if (k < pool.length) check(pool[k++]);
+    (l.rules || []).forEach((r, i) => scene({ cap: P("Rule " + (i + 1) + ". Say it in your own words, then copy it.", "כלל " + (i + 1) + ". נסו להגיד אותו במילים שלכם, ואז להעתיק."), show: [r] }));
+    if ((l.rules || []).length > 1) scene({ cap: P("Here are all the rules together. This is the page to keep.", "הנה כל הכללים ביחד. זה הדף ששומרים."), show: l.rules.slice(0, 5) });
+    // 4. the theorems of this shape (geometry): each with its drawing, how it's written in a proof, a try, and the solution
+    if (thms.length) {
+      chapter("📜", "The theorems", "המשפטים", "Now the theorems of this shape. For each one: what it says, how it looks, and how to use it in a proof.", "עכשיו המשפטים של הצורה. לכל משפט: מה הוא אומר, איך הוא נראה, ואיך משתמשים בו בהוכחה.");
+      thms.forEach((t, n) => {
+        const L = lang === "he" ? "he" : "en", it = thmItem(t);
+        scene({ cap: P("Theorem " + (n + 1) + ": ", "משפט " + (n + 1) + ": ") + t.says[L], show: [t[L]], fig: t.fig });
+        const st = it.result.steps.find(x => x[1]) || it.result.steps[0];
+        scene({ cap: P("In a proof, you write it as a claim and a reason. The reason is the theorem's name.", "בהוכחה כותבים אותו כטענה ונימוק. הנימוק הוא שם המשפט."), show: [P("claim | reason", "טענה | נימוק"), (st ? st[0] : "") + "  |  " + (st && st[1] ? st[1] : t[L])], fig: t.fig, keepFig: true });
+        scene({ cap: P("Your turn: use the theorem.", "תורכם: השתמשו במשפט."), show: [], stop: true });
+        stopAndSolve(it, P("The solution", "הפתרון"));
+      });
     }
-    scene({ cap: "לסיכום: " + plain(l.idea[0]).split(/(?<=\.)\s/)[0], show: (l.rules || []).slice(0, 2) });
-    scene({ cap: "שאלה אחרונה לפני התרגול. בהצלחה!", show: [], stop: true });
-    check(pool[k++] || pool[1] || pool[0]);
-    const info = { T, video: total(), checks: T.filter(x => x.type === "check").length };
-    TL.set(l.id, info);
+    // 5. worked examples (try first, then the solution)
+    chapter("✏️", "Worked examples", "דוגמאות פתורות", "Now let's solve examples together. Before each one, try it yourself for a few seconds.", "עכשיו נפתור דוגמאות יחד. לפני כל אחת, נסו לבד כמה שניות.");
+    worked(l.example.q, l.example.steps, l.example.a, P("Worked example", "דוגמה פתורה"), null, true);
+    const exN = thms.length ? 3 : 7;
+    for (let n = 0; n < exN; n++) { const ex = next(); if (ex && ex.result) worked(ex.problem, ex.result.steps, ex.answer, P("Example ", "דוגמה ") + (n + 2), ex.fig, true); }
+    // 6. common mistakes
+    chapter("⚠️", "Common mistakes", "טעויות נפוצות", "Many students fall into this one. Let's see why, so it won't happen to you.", "הרבה תלמידים נופלים בזה. נראה למה, כדי שזה לא יקרה לכם.");
+    scene({ cap: P("Look at this line. Can you spot what's wrong?", "תסתכלו על השורה הזאת. אתם מזהים מה לא נכון?"), show: ["✗ " + l.mistake.wrong], dur: 8 });
+    scene({ cap: plain(l.mistake.why), show: ["✗ " + l.mistake.wrong, "✓ " + l.mistake.right], keep: 1 });
+    scene({ cap: P("Tip: before you hand in, check this exact point.", "טיפ: לפני שמגישים, בודקים בדיוק את הנקודה הזאת."), show: ["✓ " + l.mistake.right] });
+    // 7. guided practice: a stop, then the solution
+    chapter("✋", "Guided practice", "תרגול מודרך", "Now you practise. The lesson stops on each question; after you answer, we go over the solution together.", "עכשיו אתם מתרגלים. השיעור יעצור על כל שאלה, ואחרי שתענו נעבור יחד על הפתרון.");
+    for (let n = 0; n < 6; n++) stopAndSolve(next());
+    // 8. challenge
+    chapter("🏆", "Challenge", "אתגר", "A few harder ones, without help. Take your time.", "כמה שאלות בלי עזרה. קחו את הזמן.");
+    for (let n = 0; n < 3; n++) check(next());
+    // more practice until the class is long enough (30–44 min)
+    let guard = 0;
+    while (classT() < CLASS_MIN && guard++ < 24 && pool.length) {
+      if (guard === 1) chapter("💪", "More practice", "עוד תרגול", "A bit more practice to make it stick.", "עוד קצת תרגול, כדי שזה יישאר.");
+      const ex = next(); if (guard % 2 && ex && ex.result) worked(ex.problem, ex.result.steps, ex.answer, P("Another example", "עוד דוגמה"), ex.fig, true); else stopAndSolve(ex);
+    }
+    // 9. summary and exit ticket
+    chapter("📌", "Summary", "סיכום", "Let's sum up what we learned today.", "בואו נסכם מה למדנו היום.");
+    scene({ cap: P("What to remember: ", "מה לזכור: ") + plain(l.idea[0]).split(/(?<=\.)\s/)[0], show: (thms.length ? thms.map(t => t[lang === "he" ? "he" : "en"]) : (l.rules || [])).slice(0, 5) });
+    scene({ cap: P("Three last questions, like a quiz at the end of class. Good luck!", "שלוש שאלות אחרונות, כמו בוחן בסוף שיעור. בהצלחה!"), show: [], stop: true });
+    for (let n = 0; n < 3 && classT() < CLASS_MAX; n++) check(next());
+    scene({ intro: true, icon: "🎉", title: P("Well done!", "כל הכבוד!"), cap: P("That's the lesson. Practise a little more below", "זה השיעור. אפשר לתרגל עוד למטה") + (nextL ? P(", and next time: " + nameOf(nextL) + ".", ", ובפעם הבאה: " + nameOf(nextL) + ".") : ".") });
+    const info = { T, video: videoT(), checks: T.filter(x => x.type === "check").length, chapters };
+    TL.set(key, info);
     return info;
   }
-  const lessonMinutes = l => { const i = timeline(l); return Math.max(1, Math.round((i.video + i.checks * 40 + practiceCount(l) * 45 + 60) / 60)); };
+  const lessonMinutes = l => { const i = timeline(l); return Math.max(1, Math.round((i.video + i.checks * STOP_T) / 60)); };
   const lessonMeta = l => { const i = timeline(l); return "▶ " + fmt(i.video) + " · ✋ " + i.checks + " " + pick("stops", "עצירות") + " · " + S("min", "~" + lessonMinutes(l)); };
 
   let player = null;
@@ -618,11 +706,11 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
     const box = el("div", "lr-sec");
     const vid = el("div", "lr-vid paused"); vid.style.setProperty("--c", c.color);
     let stage = el("div", "lr-stage");
-    const cap = el("div", "lr-cap"); cap.dir = "rtl";
+    const cap = el("div", "lr-cap"); cap.dir = lang === "he" ? "rtl" : "ltr";
     const pen = el("div", "lr-pen"); pen.innerHTML = PENCIL;
     vid.append(stage, cap, pen);
     let strokes = [], lineEls = [];
-    const { T, video: total } = timeline(l), durs = T.map(sceneDur);
+    const { T, video: total, chapters = [] } = timeline(l), durs = T.map(sceneDur);
     const starts = []; durs.reduce((a, d, i) => (starts[i] = a, a + d), 0);
     const checksAll = T.filter(x => x.type === "check").length;
     const poster = el("button", "lr-poster"); poster.type = "button";
@@ -647,8 +735,34 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
       const f = Math.max(0, Math.min(1, (rtl ? r.right - e.clientX : e.clientX - r.left) / r.width));
       seekTo(f * total); if (!playing) play();
     };
-    ctrl.append(pb, segs, time, spd);
+    // chapters: marks on the bar, and a menu to jump to any part of the class
+    for (const ch of chapters.slice(1)) { const tk = el("i", "chtick"); tk.style.insetInlineStart = (starts[ch.i] / total * 100).toFixed(2) + "%"; segs.append(tk); }
+    const chb = el("button", "spd chb", "📑"); chb.type = "button"; chb.setAttribute("aria-label", pick("Chapters", "פרקים"));
+    let chMenu = null;
+    const closeChapters = () => { if (chMenu) { chMenu.remove(); chMenu = null; } };
+    chb.onclick = e => {
+      e.stopPropagation(); if (chMenu) return closeChapters();
+      chMenu = el("div", "lr-chaps"); chMenu.dir = lang === "he" ? "rtl" : "ltr"; chMenu.onclick = ev => ev.stopPropagation();
+      chMenu.append(el("b", null, "📑 " + pick("Chapters", "פרקי השיעור")));
+      chapters.forEach((ch, n) => { const b = el("button", "ch" + (t >= starts[ch.i] && (n === chapters.length - 1 || t < starts[chapters[n + 1].i]) ? " now" : "")); b.type = "button";
+        const tm = el("span", "tm", fmt(starts[ch.i])); tm.dir = "ltr"; b.append(el("span", null, ch.icon + " " + ch.title), tm);
+        b.onclick = () => { closeChapters(); seekTo(starts[ch.i]); if (!playing) play(); }; chMenu.append(b); });
+      vid.append(chMenu);
+    };
+    if (chapters.length > 1) ctrl.append(pb, segs, time, chb, spd); else ctrl.append(pb, segs, time, spd);
     box.append(vid, ctrl);
+    box.seekTo = x => { seekTo(x); if (!playing) play(); try { vid.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} };
+    box.chapterStarts = chapters.map(ch => starts[ch.i]);
+    // where you stopped last time
+    const POS = "learn.pos." + l.id;
+    const savePos = () => { try { if (t > 15 && t < total - 15) localStorage.setItem(POS, String(Math.round(t))); else localStorage.removeItem(POS); } catch (e) {} };
+    let saved = 0; try { saved = +localStorage.getItem(POS) || 0; } catch (e) {}
+    if (saved > 15 && saved < total - 15) {
+      const rb = el("button", "lr-resume"); rb.type = "button"; rb.dir = lang === "he" ? "rtl" : "ltr";
+      rb.append(document.createTextNode("▶ " + pick("Continue from ", "להמשיך מ-")), (() => { const x = el("span", null, fmt(saved)); x.dir = "ltr"; return x; })());
+      rb.onclick = e => { e.stopPropagation(); seekTo(saved); play(); };
+      poster.append(rb);
+    }
 
     let t = 0, playing = false, last = 0, raf = 0, cur = -1, ended = false, inCheck = false, words = [], readT = 1;
     const passed = new Set(), results = new Map();   // stop → "first" (right first time) / "later" / "shown"
@@ -746,8 +860,10 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
       t = nt;
       if (t >= total) { paint(); end(); return; }
       paint(); raf = requestAnimationFrame(frame);
+      if ((t | 0) % 10 === 0 && (t | 0) !== lastSaved) { lastSaved = t | 0; savePos(); }
     }
-    function play(){
+    let lastSaved = -1;
+    function play(){ closeChapters();
       if (inCheck) return;
       if (ended) { passed.clear(); results.clear(); closeEnd(); seekTo(0); ended = false; }
       if (poster.isConnected) { poster.classList.add("go"); setTimeout(() => poster.remove(), calm() ? 0 : 360); }
@@ -756,20 +872,20 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
       last = performance.now(); paint(); raf = requestAnimationFrame(frame);
     }
     function pause(){
-      playing = false; cancelAnimationFrame(raf); vid.classList.add("paused");
+      playing = false; cancelAnimationFrame(raf); vid.classList.add("paused"); savePos();
       pb.innerHTML = ""; pb.append(svgEl(ICON.play)); pb.setAttribute("aria-label", S("play"));
     }
     // ---------- the end of the video: how it went, and where to go next ----------
     let endBox = null;
     function closeEnd(){ if (endBox) { endBox.remove(); endBox = null; } }
     function end(){
-      pause(); ended = true; markDone(l.id);
+      pause(); ended = true; markDone(l.id); try { localStorage.removeItem(POS); } catch (e) {}
       pb.innerHTML = ""; pb.append(svgEl(ICON.redo)); pb.setAttribute("aria-label", S("again"));
       closeEnd();
       const right = [...results.values()].filter(v => v !== "shown").length, first = [...results.values()].filter(v => v === "first").length;
       endBox = el("div", "lr-end"); endBox.onclick = e => e.stopPropagation();
       const star = right === checksAll && checksAll ? "🏆" : "🎉";
-      endBox.append(el("div", "ic", star), el("b", null, pick("Video done!", "סיימתם את הסרטון!")));
+      endBox.append(el("div", "ic", star), el("b", null, pick("Class done!", "סיימתם את השיעור!")));
       const stat = el("p", null, checksAll ? pick(`${right} of ${checksAll} stops solved` + (first ? ` · ${first} right first time` : ""), `פתרתם ${right} מתוך ${checksAll} עצירות` + (first ? ` · ${first} נכון כבר בניסיון הראשון` : "")) : "");
       endBox.append(stat);
       const ring = el("div", "ring"); ring.style.setProperty("--p", checksAll ? String(right / checksAll) : "1"); ring.append(el("span", null, checksAll ? Math.round(right / checksAll * 100) + "%" : "✓")); endBox.append(ring);
@@ -793,7 +909,7 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
       chk = el("div", "lr-chk"); chk.onclick = e => e.stopPropagation();
       const head = el("div", "hd"); head.append(el("b", null, "✋ " + pick("Your turn", "עצירה לתרגול")), el("small", null, n + " / " + checksAll));
       const q = line("q", plain(it.problem));
-      const qf = figFor(it.problem, l) || lessonFig(l);
+      const qf = it.fig || figFor(it.problem, l) || lessonFig(l);
       const figBox = qf ? (() => { const f = el("div", "qfig still"); f.innerHTML = FIG(qf); return f; })() : null;
       const inp = el("input"); inp.type = "text"; inp.dir = "ltr"; inp.placeholder = pick("Your answer", "התשובה שלכם"); inp.autocomplete = "off"; inp.spellcheck = false;
       const row = el("div", "row"), ok = el("button", "btn", pick("Check", "בדיקה")), skip = el("button", "btn quiet", pick("Show me", "הראו לי"));
@@ -981,6 +1097,38 @@ html[dir="rtl"] .lr-back svg{transform:scaleX(-1)}
       let b = `<circle class="f" cx="160" cy="100" r="80" fill="${SOFT}"/>` + `<circle class="d" pathLength="1" cx="160" cy="100" r="80" fill="none" stroke="${PEN}" stroke-width="3"/>`;
       b += path("M160,100 L240,100", "d d2", WARN, 3) + path("M80,100 L160,100", "d d3", OK, 3) + `<circle class="t" cx="160" cy="100" r="4" fill="${INK}"/>`;
       return svg(320, 200, b + txt(200, 92, "r", "t t2", 16, WARN) + txt(120, 92, "r", "t t3", 16, OK) + txt(160, 125, "d = 2r", "t t3", 14));
+    },
+    // any geometry drawing, from a description: points, sides, equal-side ticks, parallel arrows, right angles, angle arcs, circles
+    geo({ P = {}, seg = [], dash = [], hl = [], tick = {}, par = {}, right = [], ang = [], circ = [], fill = null, names = true, extra = [], w = 320, h = 200 }){
+      const C = { w: WARN, o: OK, p: PEN, m: MARK, i: INK };
+      const pt = k => Array.isArray(k) ? k : P[k];
+      const L = s => [pt(s[0]), pt(s[1])];
+      let b = "";
+      if (fill) b += fillPoly(fill.map(pt));
+      for (const c of [].concat(circ)) { if (!c) continue; const o = pt(c.c); b += `<circle class="f" cx="${o[0]}" cy="${o[1]}" r="${c.r}" fill="${c.fill ? SOFT : "none"}"/>` + `<circle class="d" pathLength="1" cx="${o[0]}" cy="${o[1]}" r="${c.r}" fill="none" stroke="${PEN}" stroke-width="3"/>`; }
+      for (const s of seg) { const [p, q] = L(s); b += path(`M${p[0]},${p[1]} L${q[0]},${q[1]}`, "d", hl.includes(s) ? WARN : INK, hl.includes(s) ? 3.6 : 2.6); }
+      for (const s of dash) { const [p, q] = L(s); b += `<path class="f" d="M${p[0]},${p[1]} L${q[0]},${q[1]}" stroke="${MUTED}" stroke-width="2" stroke-dasharray="6 5" fill="none"/>`; }
+      // equal sides: little marks across the middle
+      for (const [s, n] of Object.entries(tick)) { const [p, q] = L(s), mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 6, cx = mx + ux * o, cy = my + uy * o; b += path(`M${cx - uy * 7},${cy + ux * 7} L${cx + uy * 7},${cy - ux * 7}`, "d d2", WARN, 2.6); } }
+      // parallel sides: little arrows along the side
+      for (const [s, n] of Object.entries(par)) { const [p, q] = L(s), mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 8, cx = mx + ux * o, cy = my + uy * o; b += path(`M${cx - ux * 6 - uy * 5},${cy - uy * 6 + ux * 5} L${cx},${cy} L${cx - ux * 6 + uy * 5},${cy - uy * 6 - ux * 5}`, "d d2", PEN, 2.4); } }
+      // right angles: a small square in the corner
+      for (const v of right) { const A = pt(v[0]), B = pt(v[1]), Cc = pt(v[2]); const u = [A[0] - B[0], A[1] - B[1]], t = [Cc[0] - B[0], Cc[1] - B[1]], lu = Math.hypot(...u) || 1, lt = Math.hypot(...t) || 1, k = 12;
+        const p1 = [B[0] + u[0] / lu * k, B[1] + u[1] / lu * k], p3 = [B[0] + t[0] / lt * k, B[1] + t[1] / lt * k], p2 = [p1[0] + t[0] / lt * k, p1[1] + t[1] / lt * k];
+        b += path(`M${p1[0]},${p1[1]} L${p2[0]},${p2[1]} L${p3[0]},${p3[1]}`, "d d2", INK, 2); }
+      // angles: an arc between the two sides, and its label
+      for (const a of ang) { const A = pt(a.v[0]), B = pt(a.v[1]), Cc = pt(a.v[2]), col = C[a.c || "w"], r = (a.r || 22) + ((a.n || 1) - 1) * 5;
+        let a0 = Math.atan2(A[1] - B[1], A[0] - B[0]), a1 = Math.atan2(Cc[1] - B[1], Cc[0] - B[0]); let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+        for (let i = 0; i < (a.n || 1); i++) { const rr = r - i * 5, x0 = B[0] + rr * Math.cos(a0), y0 = B[1] + rr * Math.sin(a0), x1 = B[0] + rr * Math.cos(a0 + d), y1 = B[1] + rr * Math.sin(a0 + d);
+          b += path(`M${x0.toFixed(1)},${y0.toFixed(1)} A${rr},${rr} 0 0 ${d > 0 ? 1 : 0} ${x1.toFixed(1)},${y1.toFixed(1)}`, "d d2", col, 2.6); }
+        if (a.t) { const m = a0 + d / 2, rr = r + 16 + String(a.t).length * 2.5; b += txt((B[0] + rr * Math.cos(m)).toFixed(1), (B[1] + rr * Math.sin(m) + 5).toFixed(1), a.t, "t t3" + (/\?/.test(a.t) ? " ask" : ""), 14, col); } }
+      // the points' names, pushed away from the middle of the drawing
+      if (names) { const ks = Object.keys(P).filter(k => k.length === 1 || /^[A-Z]\d?$/.test(k)); const cx = ks.reduce((s, k) => s + P[k][0], 0) / (ks.length || 1), cy = ks.reduce((s, k) => s + P[k][1], 0) / (ks.length || 1);
+        for (const k of ks) { const [x, y] = P[k], dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1; b += txt((x + dx / l * 15).toFixed(1), (y + dy / l * 15 + 5).toFixed(1), k, "t", 15, INK); } }
+      for (const e of extra) b += txt(e[0], e[1], e[2], "t t3" + (/\?/.test(e[2]) ? " ask" : ""), e[3] || 14, C[e[4] || "i"]);
+      return svg(w, h, b);
     },
     parab({ a = 1, b: bb = 0, c = 0, roots = false, vertex = false }){
       const vx = -bb / (2 * a), vy = a * vx * vx + bb * vx + c, x0 = vx - 4, x1 = vx + 4;

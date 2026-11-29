@@ -792,6 +792,48 @@
 };
   for (const co of COURSES) for (const l of co.lessons) l.why = WHY[l.id] || "";
 
+  // ---------- the geometry theorems course: one lesson per shape (theorems.js) ----------
+  const EXTRA_EN = {};          // English for texts made here, by path, like lessons_en.js
+  const BLURB_EN = { alg: "Fractions, percentages, powers, roots and the distributive law: the base for everything else.",
+    eq: "Linear equations, inequalities, systems, factoring and quadratic equations.",
+    geo: "Angles, triangles, congruence, Pythagoras, quadrilaterals, the trapezoid, areas and the circle.",
+    anal: "The coordinate plane, distance and midpoint, slope and the equation of a line, parallel and perpendicular lines.",
+    func: "What a function is, linear functions and the parabola.", seq: "Arithmetic and geometric sequences: the general term and the sum.",
+    stat: "Mean, median and mode, and basic probability.", calc: "The derivative, the tangent and extreme points.",
+    kin: "Speed, acceleration and free fall.", dyn: "Newton's laws, weight, work and energy.", elec: "Voltage, current and resistance, and resistors in series and in parallel.",
+    atomc: "The structure of the atom, atomic number and mass, and the periodic table.", react: "The mole, molar mass and balancing reactions.",
+    thm: "Every theorem, shape by shape: lines and angles, triangles, congruence, isosceles and right triangles, parallelogram, rectangle, rhombus, square, trapezoid, kite and circle." };
+  const TH = root.Theorems || (typeof require === "function" ? (() => { try { return require("./theorems.js"); } catch (e) { return null; } })() : null);
+  if (TH) {
+    const HEB = /[\u0590-\u05FF]/;
+    // a claim in a solution step that has Hebrew in it, in English
+    const claimEn = TH.claimEn;
+    const tc = course({ id: "thm", subject: "math", he: "משפטים בגאומטריה", en: "Geometry theorems", icon: "📜", color: "#7C3AED",
+      blurb: "כל המשפטים, צורה אחרי צורה: ישרים וזוויות, משולשים, חפיפה, שווה שוקיים וישר-זווית, מקבילית, מלבן, מעוין, ריבוע, טרפז, דלתון ומעגל." });
+    for (const s of TH.SHAPES) {
+      const id = "thm-" + s.id, E = (path, v) => { EXTRA_EN[id + "." + path] = v; };
+      const ans = t => typeof t.a === "object" ? t.a.he : String(t.a), ansEn = t => typeof t.a === "object" ? t.a.en : String(t.a);
+      const vals = t => typeof t.a === "object" ? t.a.v : [t.a];
+      const l = { id, he: s.he, en: s.en, min: 8, course: "thm", theorems: s.list, shape: s.id,
+        video: s.list.map(t => ({ cap: t.says.he, fig: t.fig, show: [t.he] })),
+        idea: s.list.map(t => "**" + t.he + "**: " + t.says.he),
+        rules: s.list.map(t => t.he),
+        example: { q: s.list[0].q.he, steps: s.list[0].steps.map(x => [x[0], x[1]]), a: ans(s.list[0]) },
+        mistake: { wrong: s.mistake.wrong.he, right: s.mistake.right.he, why: s.mistake.why.he },
+        practice: { items: s.list.map(t => ({ q: t.q.he, a: ans(t), v: vals(t), fig: t.fig, steps: t.steps.map(x => [x[0], x[1]]) })) },
+        why: s.why.he };
+      s.list.forEach((t, i) => {
+        E("video." + i + ".cap", t.says.en); E("video." + i + ".show.0", t.en); E("idea." + i, "**" + t.en + "**: " + t.says.en); E("rules." + i, t.en);
+        E("practice.items." + i + ".q", t.q.en); if (typeof t.a === "object") E("practice.items." + i + ".a", t.a.en);
+        t.steps.forEach((x, k) => { if (x[2]) E("practice.items." + i + ".steps." + k + ".1", x[2]); if (HEB.test(x[0])) E("practice.items." + i + ".steps." + k + ".0", claimEn(x[0])); });
+      });
+      const f = s.list[0]; E("example.q", f.q.en); E("example.a", ansEn(f));
+      f.steps.forEach((x, k) => { if (x[2]) E("example.steps." + k + ".1", x[2]); if (HEB.test(x[0])) E("example.steps." + k + ".0", claimEn(x[0])); });
+      E("mistake.wrong", s.mistake.wrong.en); E("mistake.right", s.mistake.right.en); E("mistake.why", s.mistake.why.en); E("why", s.why.en);
+      tc.lessons.push(l);
+    }
+  }
+
   const SUBJECTS = [
     { id: "math", he: "מתמטיקה", en: "Math" },
     { id: "physics", he: "פיזיקה", en: "Physics" },
@@ -801,5 +843,28 @@
   for (const co of COURSES) for (const l of co.lessons) l.course = co.id;
   const all = () => COURSES.flatMap(co => co.lessons);
   const api = { SUBJECTS, COURSES, all, course: id => COURSES.find(x => x.id === id), lesson: id => all().find(l => l.id === id) };
+  // ---- the lessons in English or Hebrew: swap every text at its path (originals kept, so switching back works) ----
+  const ORIG = new Map(), HE_OF = new Map();
+  let shown = "he";
+  function setAt(obj, path, val){ const k = path.split("."); let o = obj; for (let i = 0; i < k.length - 1; i++) { o = o[k[i]]; if (o == null) return; } o[k[k.length - 1]] = val; }
+  function getAt(obj, path){ return path.split(".").reduce((o, k) => o == null ? o : o[k], obj); }
+  api.setLang = function(lang){
+    const EN0 = root.LESSONS_EN || (typeof require === "function" ? (() => { try { return require("./lessons_en.js"); } catch (e) { return null; } })() : null);
+    if (lang === shown) return;
+    const EN = Object.assign({}, EN0 || {}, EXTRA_EN);
+    for (const c of COURSES) { if (c.blurbHe === undefined) c.blurbHe = c.blurb; c.blurb = lang === "en" && BLURB_EN[c.id] ? BLURB_EN[c.id] : c.blurbHe; }
+    const byId = {}; for (const l of api.all()) byId[l.id] = l;
+    for (const [path, en] of Object.entries(EN)) {
+      const dot = path.indexOf("."), l = byId[path.slice(0, dot)], rest = path.slice(dot + 1);
+      if (!l) continue;
+      if (!ORIG.has(path)) ORIG.set(path, getAt(l, rest));
+      const he = ORIG.get(path); HE_OF.set(en, he);
+      setAt(l, rest, lang === "en" ? en : he);
+    }
+    shown = lang;
+  };
+  // the Hebrew a shown English text came from (the drawings are found from the Hebrew words)
+  api.heOf = t => HE_OF.get(t) || t;
+  api.lang = () => shown;
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Courses = api;
 })(typeof window !== "undefined" ? window : globalThis);
