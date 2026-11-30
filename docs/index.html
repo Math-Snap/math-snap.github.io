@@ -985,8 +985,8 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
       allow read: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'eitandror2012@gmail.com';
     }
-    match /grants/{uid} {
-      allow read: if request.auth != null && (request.auth.uid == uid || (request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'eitandror2012@gmail.com'));
+    match /grants/{email} {
+      allow read: if request.auth != null && (request.auth.token.email == email || (request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'eitandror2012@gmail.com'));
       allow create, update: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'eitandror2012@gmail.com'
         && request.resource.data.keys().hasOnly(['pro', 'at']) && request.resource.data.pro is bool;
       allow delete: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'eitandror2012@gmail.com';
