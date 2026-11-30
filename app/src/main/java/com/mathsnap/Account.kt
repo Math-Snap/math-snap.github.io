@@ -43,6 +43,10 @@ import org.json.JSONObject
  *  - "Wi-Fi only" turns the network off for syncing whenever the phone is on mobile data.
  */
 class Account(private val activity: AppCompatActivity, private val js: (String) -> Unit) {
+    companion object {
+        const val GOOGLE_CLIENT = "852289270633-6g5o34au64bqqr7kv2b3m190tdv0ijsr.apps.googleusercontent.com"
+    }
+
 
     private val auth = FirebaseAuth.getInstance(Firebases.main(activity))
     private val db = FirebaseFirestore.getInstance(Firebases.main(activity))
@@ -260,7 +264,10 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
     }
 
     fun signInGoogle() {
-        val option = GetSignInWithGoogleOption.Builder(activity.getString(R.string.default_web_client_id)).build()
+        // The app's signature is already tied to the OLD project's Google sign-in (Google allows it in one project only),
+        // so the app asks Google for a sign-in for the old project's web client, and the new project accepts it:
+        // Firebase → Authentication → Google → "Safelist client IDs from external projects" has this ID.
+        val option = GetSignInWithGoogleOption.Builder(GOOGLE_CLIENT).build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         activity.lifecycleScope.launch {
             try {
