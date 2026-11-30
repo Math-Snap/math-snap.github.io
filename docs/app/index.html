@@ -3962,10 +3962,30 @@ function tryProCode(raw){
   const c = normCode(raw); if (!/^[A-Z]{4}-[A-Z]{4}-[A-Z]{4}$/.test(c)) return null;
   if (!hasBridge || typeof Android.redeemCode !== "function") return Promise.resolve("code_app");
   if (!account) return Promise.resolve("code_signin");
-  return new Promise(res => {
+  // straight to the database with the account's sign-in token, so it works even when syncing is paused
+  // (for example "sync on Wi-Fi only" on mobile data). The old way through the app stays as a fallback.
+  return redeemDirect(codeHash(c)).then(r => r || new Promise(res => {
     codeWait = res; const t = setTimeout(() => { if (codeWait === res) { codeWait = null; res("code_offline"); } }, 20000);
     try { Android.redeemCode(codeHash(c)); } catch (e) { clearTimeout(t); codeWait = null; res("code_app"); }
-  });
+  }));
+}
+async function redeemDirect(hash){
+  const tok = window.SmartRead && SmartRead.token ? await SmartRead.token() : "";
+  if (!tok) return null;
+  const base = "projects/math-snap-529bc/databases/(default)/documents", url = "https://firestore.googleapis.com/v1/" + base;
+  const H = { Authorization: "Bearer " + tok, "Content-Type": "application/json" };
+  let g;
+  try { g = await fetch(url + "/proCodes/" + hash, { headers: H }); } catch (e) { return navigator.onLine === false ? "code_offline" : null; }
+  if (g.status === 200) { const d = await g.json().catch(() => ({})); const uid = d.fields && d.fields.uid && d.fields.uid.stringValue; return uid && account && uid === account.uid ? (window.onCodePro(true), "ok") : "code_used"; }
+  if (g.status === 403) return "code_used";
+  if (g.status !== 404) return null;
+  let w;
+  try {
+    w = await fetch(url + ":commit", { method: "POST", headers: H, body: JSON.stringify({ writes: [{ update: { name: base + "/proCodes/" + hash, fields: { uid: { stringValue: account.uid } } },
+      currentDocument: { exists: false }, updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }] }] }) });
+  } catch (e) { return null; }
+  if (w.ok) { window.onCodePro(true); return "ok"; }
+  return w.status === 403 ? "code_invalid" : null;
 }
 async function activateKey(key){
   const pc = tryProCode(key); if (pc) return pc;
