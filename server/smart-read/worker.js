@@ -6,7 +6,7 @@
 //   MODEL           optional  the Gemini model to use (default below; change it when Google retires it)
 //   DAILY_LIMIT     optional  photos per account per day (default 40)
 //   READS           optional  a KV namespace binding, needed for the daily limit
-const PROJECT = "math-snap-529bc";
+const PROJECT = "math-snap-49bf0";
 const DEFAULT_MODEL = "gemini-2.5-flash";
 const MAX_BYTES = 4 * 1024 * 1024;
 

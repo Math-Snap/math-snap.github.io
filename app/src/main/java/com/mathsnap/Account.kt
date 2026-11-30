@@ -44,8 +44,11 @@ import org.json.JSONObject
  */
 class Account(private val activity: AppCompatActivity, private val js: (String) -> Unit) {
 
-    private val auth = FirebaseAuth.getInstance()
-    private val db = FirebaseFirestore.getInstance()
+    private val auth = FirebaseAuth.getInstance(Firebases.main(activity))
+    private val db = FirebaseFirestore.getInstance(Firebases.main(activity))
+    // the old project: only to bring saved problems over to the new one
+    private val oldAuth = FirebaseAuth.getInstance(Firebases.legacy(activity))
+    private val oldDb = FirebaseFirestore.getInstance(Firebases.legacy(activity))
     private val prefs = activity.getSharedPreferences("mathsnap", Context.MODE_PRIVATE)
     private var history: ListenerRegistration? = null
     private var unmetered = true
@@ -54,7 +57,7 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
     fun start() {
         auth.addAuthStateListener {
             pushAuth()
-            if (it.currentUser != null) { listenHistory(); checkCode(); countMember() } else { stopHistory(); js("window.onCodePro && onCodePro(false)") }
+            if (it.currentUser != null) { listenHistory(); checkCode(); countMember(); moveOld() } else { stopHistory(); js("window.onCodePro && onCodePro(false)") }
         }
         watchNetwork()
         countPhone()
@@ -98,6 +101,35 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
         } catch (e: Exception) { /* counting must never get in the way */ }
     }
 
+    // ---------- moving to the new project: saved problems come along, once ----------
+    private fun oldUser() = try { oldAuth.currentUser?.takeIf { !prefs.getBoolean("moved_" + it.uid, false) } } catch (e: Exception) { null }
+
+    private fun moveOld() {
+        val ou = oldUser() ?: return
+        val dest = col() ?: return
+        val src = oldDb.collection("users").document(ou.uid).collection("problems")
+        val found = LinkedHashMap<String, Map<String, Any>>()
+        fun write() {
+            if (found.isEmpty()) { prefs.edit().putBoolean("moved_" + ou.uid, true).apply(); return }
+            val batches = found.entries.chunked(400)
+            for (part in batches) {
+                val b = db.batch()
+                for ((id, data) in part) b.set(dest.document(id), data, com.google.firebase.firestore.SetOptions.merge())
+                b.commit()   // offline it waits and goes out later, like any save
+            }
+            prefs.edit().putBoolean("moved_" + ou.uid, true).apply()
+            js("window.onMoved && onMoved(" + found.size + ")")
+        }
+        // what the phone already has (also problems that never reached the old server), then the old server if it answers
+        src.get(com.google.firebase.firestore.Source.CACHE)
+            .addOnCompleteListener { c ->
+                if (c.isSuccessful) c.result?.documents?.forEach { d -> d.data?.let { found[d.id] = it } }
+                src.get(com.google.firebase.firestore.Source.SERVER)
+                    .addOnSuccessListener { q -> q.documents.forEach { d -> d.data?.let { found[d.id] = it } }; write() }
+                    .addOnFailureListener { write() }
+            }
+    }
+
     /** The page finished loading: send it the current account, history and sync state. */
     fun ready() {
         pushAuth()
@@ -133,7 +165,8 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
     }
 
     fun state(): String {
-        val u = auth.currentUser ?: return JSONObject().put("signedIn", false).toString()
+        val u = auth.currentUser ?: return JSONObject().put("signedIn", false)
+            .put("oldEmail", oldUser()?.email ?: "").toString()
         return JSONObject()
             .put("signedIn", true)
             .put("uid", u.uid)
@@ -141,6 +174,7 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
             .put("name", u.displayName ?: "")
             .put("provider", u.providerData.map { it.providerId }.firstOrNull { it != "firebase" } ?: "password")
             .put("verified", u.isEmailVerified)
+            .put("oldEmail", oldUser()?.email ?: "")
             .toString()
     }
 

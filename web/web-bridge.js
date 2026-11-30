@@ -110,21 +110,37 @@
   const cfg = window.MATHSNAP_FIREBASE;
   if (cfg && cfg.apiKey) {
     const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
-    let auth = null, db = null, user = null, unsub = null;
+    let auth = null, db = null, user = null, unsub = null, oldAuth = null, oldDb = null, oldUser = null;
+    const oldLeft = () => oldUser && !localStorage.getItem("moved_" + oldUser.uid) ? oldUser : null;
+    // moving to the new project: saved problems come along, once
+    async function moveOld(){
+      const ou = oldLeft(); if (!ou || !user || !oldDb) return;
+      const src = oldDb.collection("users").doc(ou.uid).collection("problems"), found = {};
+      try { (await src.get({ source: "cache" })).docs.forEach(d => { found[d.id] = d.data(); }); } catch (e) {}
+      try { (await src.get({ source: "server" })).docs.forEach(d => { found[d.id] = d.data(); }); } catch (e) {}
+      const ids = Object.keys(found), dest = db.collection("users").doc(user.uid).collection("problems");
+      for (let i = 0; i < ids.length; i += 400) { const b = db.batch(); ids.slice(i, i + 400).forEach(id => b.set(dest.doc(id), found[id], { merge: true })); b.commit().catch(() => {}); }
+      try { localStorage.setItem("moved_" + ou.uid, "1"); } catch (e) {}
+      if (ids.length) call("onMoved", ids.length);
+    }
     const boot = (async () => {
       await loadScript(FB + "firebase-app-compat.js");
       await loadScript(FB + "firebase-auth-compat.js");
       await loadScript(FB + "firebase-firestore-compat.js");
-      firebase.initializeApp(cfg);
-      auth = firebase.auth(); db = firebase.firestore();
+      // the old project stays the default app: that's where the browser keeps the old sign-in and saved problems
+      const { legacy, ...mainCfg } = cfg;
+      if (legacy) { try { firebase.initializeApp(legacy); oldAuth = firebase.auth(); oldDb = firebase.firestore(); try { await oldDb.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
+        await new Promise(r => { const off = oldAuth.onAuthStateChanged(u => { oldUser = u; off(); r(); }); setTimeout(r, 4000); }); } catch (e) { oldAuth = null; } }
+      const app = firebase.initializeApp(mainCfg, "main");
+      auth = app.auth(); db = app.firestore();
       try { await db.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* private mode etc. */ }
-      auth.onAuthStateChanged(u => { user = u; pushAuth(); if (u) { listen(); B.checkCode(); countMember(u); } else { stop(); call("onCodePro", false); } });
+      auth.onAuthStateChanged(u => { user = u; pushAuth(); if (u) { listen(); B.checkCode(); countMember(u); moveOld(); } else { stop(); call("onCodePro", false); } });
       try { await auth.getRedirectResult(); } catch (e) { fail(e); }
     })().catch(e => { console.error(e); });
 
     const state = () => user
-      ? { signedIn: true, uid: user.uid, email: user.email || "", name: user.displayName || "", provider: (user.providerData[0] || {}).providerId || "password", verified: !!user.emailVerified }
-      : { signedIn: false };
+      ? { signedIn: true, uid: user.uid, email: user.email || "", name: user.displayName || "", provider: (user.providerData[0] || {}).providerId || "password", verified: !!user.emailVerified, oldEmail: (oldLeft() || {}).email || "" }
+      : { signedIn: false, oldEmail: (oldLeft() || {}).email || "" };
     const pushAuth = () => call("onAuth", state());
     B.idToken = () => { boot.then(() => user ? user.getIdToken(false) : "").then(t => call("onIdToken", t || ""), () => call("onIdToken", "")); };
     const CODES = {
@@ -263,7 +279,7 @@
       let id = localStorage.getItem("installId");
       if (!id) { id = "w" + (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/-/g, "").slice(0, 32); localStorage.setItem("installId", id); }
       const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      const base = "projects/math-snap-529bc/databases/(default)/documents";
+      const base = "projects/math-snap-49bf0/databases/(default)/documents";
       const tr = [{ fieldPath: "last", setToServerValue: "REQUEST_TIME" }, { fieldPath: "opens", increment: { integerValue: "1" } }];
       if (!localStorage.getItem("installSent")) tr.push({ fieldPath: "first", setToServerValue: "REQUEST_TIME" });
       fetch("https://firestore.googleapis.com/v1/" + base + ":commit", { method: "POST", headers: { "Content-Type": "application/json" },

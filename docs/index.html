@@ -796,11 +796,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
 <script>
 (function () {
   "use strict";
-  const OWNERS = ["eitanski11@gmail.com", "eitandror2012@gmail.com"];
+  const OWNERS = ["eitanski11@gmail.com", "eitandror2012@gmail.com", "zexor8@gmail.com"];
   const REPO = "Math-Snap/math-snap.github.io";
   // the same Firebase project the app uses for accounts
   const CFG = (window.MATHSNAP_FIREBASE && window.MATHSNAP_FIREBASE.apiKey) ? window.MATHSNAP_FIREBASE
-    : { apiKey: "AIzaSyAb526ddpk8T8R66COOSfpVuIa_zYrtplI", authDomain: "math-snap-529bc.firebaseapp.com", projectId: "math-snap-529bc" };
+    : { apiKey: "AIzaSyCVvPw_TgTY__TkN2H3y5mc1M5TLju5ka0", authDomain: "math-snap-49bf0.firebaseapp.com", projectId: "math-snap-49bf0" };
   const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -966,14 +966,14 @@ service cloud.firestore {
         && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 500
         && request.resource.data.at == request.time;
       allow read, delete: if request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.email in ['eitanski11@gmail.com', 'eitandror2012@gmail.com'];
+        && request.auth.token.email in ['eitandror2012@gmail.com', 'zexor8@gmail.com'];
     }
     match /installs/{id} {
       allow create, update: if id.size() >= 16 && id.size() <= 80
         && request.resource.data.keys().hasOnly(['platform', 'version', 'first', 'last', 'opens'])
         && request.resource.data.platform in ['android', 'ios', 'web', 'windows'];
       allow read: if request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.email in ['eitanski11@gmail.com', 'eitandror2012@gmail.com'];
+        && request.auth.token.email in ['eitandror2012@gmail.com', 'zexor8@gmail.com'];
     }
     match /members/{uid} {
       allow create, update: if request.auth != null && request.auth.uid == uid

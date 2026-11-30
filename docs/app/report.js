@@ -44,7 +44,7 @@
   function send(data){
     if (typeof Android !== "undefined" && typeof Android.report === "function") { Android.report(JSON.stringify(data)); return; }
     // the website and Windows: straight to the database (the same way the app counts phones)
-    const base = "projects/math-snap-529bc/databases/(default)/documents";
+    const base = "projects/math-snap-49bf0/databases/(default)/documents";
     const id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/-/g, "").slice(0, 28);
     const str = v => ({ stringValue: String(v) });
     const fields = { problem: str(data.problem), answer: str(data.answer), note: str(data.note), tab: str(data.tab), lang: str(data.lang),

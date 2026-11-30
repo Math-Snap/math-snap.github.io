@@ -1,41 +1,33 @@
 {
   "project_info": {
-    "project_number": "852289270633",
-    "project_id": "math-snap-529bc",
-    "storage_bucket": "math-snap-529bc.firebasestorage.app"
+    "project_number": "171645224454",
+    "project_id": "math-snap-49bf0",
+    "storage_bucket": "math-snap-49bf0.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:852289270633:android:f609a3a48822fb02b043f8",
+        "mobilesdk_app_id": "1:171645224454:android:9186d4f190fe0626fea587",
         "android_client_info": {
           "package_name": "com.mathsnap"
         }
       },
       "oauth_client": [
         {
-          "client_id": "852289270633-c6hh56q4hr1knc7hnmq8msakn92no3gq.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.mathsnap",
-            "certificate_hash": "2af2df70965e58da0db418d29b1d307b1c4bff94"
-          }
-        },
-        {
-          "client_id": "852289270633-6g5o34au64bqqr7kv2b3m190tdv0ijsr.apps.googleusercontent.com",
+          "client_id": "171645224454-mmv9ao3gttsvbsuvn4638tkno6h6fj2k.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyAb526ddpk8T8R66COOSfpVuIa_zYrtplI"
+          "current_key": "AIzaSyCVvPw_TgTY__TkN2H3y5mc1M5TLju5ka0"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "852289270633-6g5o34au64bqqr7kv2b3m190tdv0ijsr.apps.googleusercontent.com",
+              "client_id": "171645224454-mmv9ao3gttsvbsuvn4638tkno6h6fj2k.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

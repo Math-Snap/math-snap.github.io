@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Only for the optional account: sign-in and syncing short text. Solving stays offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -23,6 +24,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Firebase is started by the app itself (two projects: the new one and the old one, see Firebases.kt) -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
         <!-- AdMob app ID: Google's TEST ID. Replace with the real one from AdMob before publishing. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"

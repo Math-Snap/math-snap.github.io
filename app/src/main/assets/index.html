@@ -610,6 +610,8 @@ table.proof tr.prolocked{filter:none;opacity:.8}
 .verifybox .vic{font-size:44px}.verifybox h2{margin:0}.verifybox p{margin:0;max-width:34ch}
 .verifybox .vnote{color:var(--muted);font-size:14px}.verifybox .vmsg{font-weight:600;color:var(--bad,#DC2626)}.verifybox .vmsg.ok{color:var(--ok,#16A34A)}
 .verifybox .btn{width:100%}
+.movedtoast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:200;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:90vw}
+.movednote{background:var(--pen-soft);color:var(--ink);border-radius:14px;padding:12px 14px;font-size:14.5px;line-height:1.5;margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -3073,7 +3075,18 @@ const svgEl = html => { const t = document.createElement("template"); t.innerHTM
 let waitVerify = null, verifyMsg = null;
 const confirmed = st => { waitVerify = st && st.signedIn && st.verified === false && st.provider === "password" ? st : null; return st && st.signedIn && !waitVerify ? st : null; };
 window.onVerifyInfo = code => { verifyMsg = code; renderMe(); };
-window.onAuth = st => { const proBefore = typeof isPro === "function" && isPro(); account = confirmed(st); if (account) verifyMsg = null; if (account) setTimeout(() => { try { checkGrant(); } catch (e) {} }, 500); setTimeout(() => { if (typeof isPro === "function" && isPro() !== proBefore) proChanged(); }, 0); busy = false; if (account || waitVerify) { authMsg = null; if (!$("welcome").hidden) { hideWelcome(); tab("me"); } } renderMe(); refreshSaveBars(); };
+// moving to the new system: remember the old account's email, and carry its code Pro over to the same email
+const oldEmailOf = st => { const m = String((st && st.oldEmail) || "").toLowerCase(); try { if (m) localStorage.setItem("oldEmail", m); return m || localStorage.getItem("oldEmail") || ""; } catch (e) { return m; } };
+function carryOld(st){
+  const old = oldEmailOf(st); if (!account || !old) return;
+  try { if (String(account.email || "").toLowerCase() === old && codeUid && codeUid !== account.uid) localStorage.setItem("proLegacyEmail", old); } catch (e) {}
+  try { localStorage.removeItem("oldEmail"); } catch (e) {}
+}
+window.onMoved = n => {
+  const t = el("div", "movedtoast", pick(n + " saved problems moved to your account ✓", n + " תרגילים שמורים הועברו לחשבון שלך ✓")); t.dir = lang === "he" ? "rtl" : "ltr";
+  document.body.append(t); setTimeout(() => t.remove(), 6000);
+};
+window.onAuth = st => { const proBefore = typeof isPro === "function" && isPro(); account = confirmed(st); carryOld(st); if (account) verifyMsg = null; if (account) setTimeout(() => { try { checkGrant(); } catch (e) {} }, 500); setTimeout(() => { if (typeof isPro === "function" && isPro() !== proBefore) proChanged(); }, 0); busy = false; if (account || waitVerify) { authMsg = null; if (!$("welcome").hidden) { hideWelcome(); tab("me"); } } renderMe(); refreshSaveBars(); };
 window.onAuthError = (code) => { busy = false; authMsg = { bad:true, key:"err_" + (UI.en["err_"+code] ? code : "other") }; renderMe(); };
 window.onAuthInfo = code => { busy = false; authMsg = code === "cancelled" ? null : { bad:false, key:"info_" + code }; renderMe(); };
 window.onHistory = list => { history = Array.isArray(list) ? list : []; if (!$("mePanel").hidden) renderMe(); refreshSaveBars(); };
@@ -3258,6 +3271,11 @@ function historyItem(h){
 function renderSignIn(box){
   const p = el("section", "panel");
   const head = el("div", "phead"); head.append(el("h2", null, T("meTitle")), el("p", null, T("meSub"))); p.append(head);
+  const oldM = oldEmailOf(null);
+  if (oldM) { const n = el("div", "movednote"); const em = el("b", null, oldM); em.dir = "ltr";
+    n.append(document.createTextNode(pick("We moved to a new, more secure account system. Sign in again with ", "עברנו למערכת חשבונות חדשה ומאובטחת יותר. התחברו שוב עם ")), em,
+      document.createTextNode(pick(" and your saved problems will come with you. Used email and password? Create the account again with the same email.", " והתרגילים השמורים יעברו איתכם. נרשמתם עם מייל וסיסמה? צרו שוב חשבון עם אותו מייל.")));
+    p.append(n); }
   const perks = el("ul", "perks");
   for (const [ic, key] of [["hist","perkHistory"],["sync","perkSync"],["star","perkFav"]]) {
     const li = el("li"); const c = el("span", "ic"); c.append(svgEl(ICON[ic])); li.append(c, el("span", null, T(key))); perks.append(li);
@@ -3966,7 +3984,9 @@ function codeHash(code){ let x = new TextEncoder().encode("mathsnap-pro-v1:" + c
 // The code's hash is checked by the server (Firestore rules): each code works once, for one signed-in account,
 // and then that account has Pro on every device. Only "this account has a code" is remembered here, for offline use.
 let codeUid = (() => { try { return localStorage.getItem("proCodeUid") || ""; } catch (e) { return ""; } })();
-const codeActive = () => !!(account && account.uid && codeUid === account.uid);
+// Pro from a code on the old system: kept for the same email after moving to the new one
+const legacyPro = () => { try { return !!(account && account.email && localStorage.getItem("proLegacyEmail") === String(account.email).toLowerCase()); } catch (e) { return false; } };
+const codeActive = () => !!(account && account.uid && (codeUid === account.uid || legacyPro()));
 window.onCodePro = on => {
   if (!account || !account.uid) return;
   const was = isPro(); codeUid = on ? account.uid : (codeUid === account.uid ? "" : codeUid);
@@ -3990,7 +4010,7 @@ function tryProCode(raw){
 async function redeemDirect(hash){
   const tok = window.SmartRead && SmartRead.token ? await SmartRead.token() : "";
   if (!tok) return null;
-  const base = "projects/math-snap-529bc/databases/(default)/documents", url = "https://firestore.googleapis.com/v1/" + base;
+  const base = "projects/math-snap-49bf0/databases/(default)/documents", url = "https://firestore.googleapis.com/v1/" + base;
   const H = { Authorization: "Bearer " + tok, "Content-Type": "application/json" };
   let g;
   try { g = await fetch(url + "/proCodes/" + hash, { headers: H }); } catch (e) { return navigator.onLine === false ? "code_offline" : null; }
@@ -4036,7 +4056,7 @@ const myEmail = () => String((account && account.email) || "").trim().toLowerCas
 async function checkGrant(){
   if (!account || !account.uid || !myEmail() || !window.SmartRead || !SmartRead.token) return;
   const tok = await SmartRead.token(); if (!tok) return;
-  let r; try { r = await fetch("https://firestore.googleapis.com/v1/projects/math-snap-529bc/databases/(default)/documents/grants/" + encodeURIComponent(myEmail()), { headers: { Authorization: "Bearer " + tok } }); } catch (e) { return; }
+  let r; try { r = await fetch("https://firestore.googleapis.com/v1/projects/math-snap-49bf0/databases/(default)/documents/grants/" + encodeURIComponent(myEmail()), { headers: { Authorization: "Bearer " + tok } }); } catch (e) { return; }
   let on;
   if (r.status === 404) on = false;
   else if (r.ok) { const d = await r.json().catch(() => ({})); on = !!(d.fields && d.fields.pro && d.fields.pro.booleanValue); }

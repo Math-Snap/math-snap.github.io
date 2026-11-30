@@ -2,7 +2,7 @@
 // Shown only in the owner's own profile. The database rules also let only that account read the numbers.
 (function(){
   const OWNER = "eitandror2012@gmail.com";
-  const DOCS = "https://firestore.googleapis.com/v1/projects/math-snap-529bc/databases/(default)/documents";
+  const DOCS = "https://firestore.googleapis.com/v1/projects/math-snap-49bf0/databases/(default)/documents";
   const ME = "request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == '" + OWNER + "'";
   const RULES = `    match /members/{uid} {
       allow create, update: if request.auth != null && request.auth.uid == uid
@@ -122,7 +122,7 @@
     return out;
   }
   async function setGrant(tok, email, on){
-    const name = "projects/math-snap-529bc/databases/(default)/documents/grants/" + String(email).trim().toLowerCase();
+    const name = "projects/math-snap-49bf0/databases/(default)/documents/grants/" + String(email).trim().toLowerCase();
     const w = on ? { update: { name, fields: { pro: { booleanValue: true } } }, updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }] } : { delete: name };
     const r = await fetch(DOCS + ":commit", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ writes: [w] }) });
     return r.ok;
