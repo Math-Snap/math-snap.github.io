@@ -16,7 +16,7 @@
   // the Windows app (Electron) adds window.MathSnapDesktop: files, printing to PDF, opening links
   const D = window.MathSnapDesktop || null;
   if (D) {
-    B.isDesktop = true; B.noGoogle = true;
+    B.isDesktop = true;
     if (D.checkUpdates && !D.store) B.checkUpdates = () => D.checkUpdates();
     if (D.onUpdate) D.onUpdate(s => call("onUpdateStatus", s));
   }
@@ -65,7 +65,7 @@
     } catch (e) { return file; }
   }
 
-  B.appVersion = "11.0.2";
+  B.appVersion = "11.1";
   B.appPlatform = D ? "windows" : (/iPhone|iPad|iPod/.test(navigator.userAgent) ? "ios" : "web");
   let worker = null, hebWorker = null;
   async function scan(file) {
@@ -192,7 +192,19 @@
       if (name && String(name).trim()) { await cred.user.updateProfile({ displayName: String(name).trim() }); pushAuth(); }
     }).catch(fail);
     B.resetPassword = email => boot.then(() => auth.sendPasswordResetEmail(String(email).trim())).then(() => call("onAuthInfo", "reset_sent")).catch(fail);
+    // Windows: Google doesn't allow signing in inside an app window, so it happens in the normal browser
+    // (on math-snap.github.io), which hands the sign-in back to the app through the app's own local address.
+    let gState = "";
+    if (D && D.onGoogleToken) D.onGoogleToken(async ({ state, idToken }) => {
+      if (!gState || state !== gState || !idToken) return; gState = "";
+      try { await boot; await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken)); } catch (e) { fail(e); }
+    });
     B.signInGoogle = () => boot.then(() => {
+      if (D) {
+        gState = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+        D.openExternal("https://math-snap.github.io/google-signin.html?port=" + encodeURIComponent(location.port) + "&state=" + gState + "&lang=" + (window.lang || "he"));
+        return call("onAuthInfo", "google_browser");
+      }
       const p = new firebase.auth.GoogleAuthProvider();
       const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
       return standalone ? auth.signInWithRedirect(p) : auth.signInWithPopup(p);
@@ -283,7 +295,7 @@
       const tr = [{ fieldPath: "last", setToServerValue: "REQUEST_TIME" }, { fieldPath: "opens", increment: { integerValue: "1" } }];
       if (!localStorage.getItem("installSent")) tr.push({ fieldPath: "first", setToServerValue: "REQUEST_TIME" });
       fetch("https://firestore.googleapis.com/v1/" + base + ":commit", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ writes: [{ update: { name: base + "/installs/" + id, fields: { platform: { stringValue: D ? "windows" : ios ? "ios" : "web" }, version: { stringValue: "11.0.2" } } },
+        body: JSON.stringify({ writes: [{ update: { name: base + "/installs/" + id, fields: { platform: { stringValue: D ? "windows" : ios ? "ios" : "web" }, version: { stringValue: "11.1" } } },
           updateMask: { fieldPaths: ["platform", "version"] }, updateTransforms: tr }] }) })
         .then(r => { if (r.ok) { localStorage.setItem("pingDay", day); localStorage.setItem("installSent", "1"); } }).catch(() => {});
     }

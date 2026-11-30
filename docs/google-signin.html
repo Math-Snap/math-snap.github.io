@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Math Snap · Google sign-in</title>
+<link rel="icon" href="app/icon-192.png">
+<style>
+:root{--bg:#F2F4F9;--card:#fff;--ink:#14182B;--muted:#5B6275;--pen:#3344DD;--line:#E3E6EF;--bad:#C2410C}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1220;--card:#1A1E30;--ink:#EEF0F8;--muted:#A3A9BD;--pen:#8B97FF;--line:#2A3047;--bad:#FB923C}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Arial,sans-serif;padding-inline:max(16px,env(safe-area-inset-left,0px))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:32px 28px;max-width:400px;width:100%;box-sizing:border-box;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+img{width:64px;height:64px;border-radius:16px}
+h1{margin:0;font-size:22px}
+p{margin:0;color:var(--muted)}
+button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:14px;font:600 16px system-ui,"Segoe UI",Arial,sans-serif;cursor:pointer}
+button:hover{border-color:var(--pen)}
+button[disabled]{opacity:.6;cursor:default}
+.err{color:var(--bad);font-weight:600}
+</style>
+</head>
+<body>
+<main class="card">
+  <img src="app/icon-192.png" alt="">
+  <h1 id="t">התחברות ל-Math Snap למחשב</h1>
+  <p id="s">לוחצים על הכפתור ובוחרים את חשבון ה-Google. אחרי זה חוזרים לאפליקציה.</p>
+  <button id="go" type="button" disabled>
+    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+    <span id="b">המשך עם Google</span>
+  </button>
+  <p id="m" class="err" hidden></p>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="app/firebase-config.js"></script>
+<script>
+(function(){
+  // Opened by the Windows app. Signs in with Google here, in the normal browser, and hands the result
+  // back to the app on this computer (its local address, with the port the app gave). Nothing is kept here.
+  const q = new URLSearchParams(location.search);
+  const port = +q.get("port"), state = q.get("state") || "", en = q.get("lang") === "en";
+  const $ = id => document.getElementById(id);
+  if (en) { document.documentElement.lang = "en"; document.documentElement.dir = "ltr";
+    $("t").textContent = "Sign in to Math Snap for Windows"; $("s").textContent = "Click the button and choose your Google account. Then go back to the app."; $("b").textContent = "Continue with Google"; }
+  const show = (he, enT) => { const m = $("m"); m.hidden = false; m.textContent = en ? enT : he; };
+  if (!(port >= 1024 && port <= 65535) || !/^[0-9a-f]{32}$/.test(state)) { show("הקישור לא תקין. פתחו אותו מתוך האפליקציה.", "This link isn't valid. Open it from the app."); return; }
+  const { legacy, ...cfg } = window.MATHSNAP_FIREBASE || {};
+  firebase.initializeApp(cfg);
+  const auth = firebase.auth(); auth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(() => {});
+  $("go").disabled = false;
+  $("go").onclick = async () => {
+    $("go").disabled = true; $("m").hidden = true;
+    try {
+      const r = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+      const tok = r.credential && r.credential.idToken;
+      if (!tok) throw new Error("no token");
+      try { await auth.signOut(); } catch (e) {}
+      location.replace("http://localhost:" + port + "/signin-done?state=" + state + "&id_token=" + encodeURIComponent(tok));
+    } catch (e) {
+      $("go").disabled = false;
+      if (e && /popup-closed|cancelled-popup/.test(e.code || "")) return;
+      show("ההתחברות לא הצליחה. נסו שוב.", "Sign-in didn't work. Try again.");
+      const d = document.createElement("p"); d.dir = "ltr"; d.style.fontSize = "12px"; d.textContent = (e && (e.code || e.message)) || ""; $("m").after(d);
+    }
+  };
+})();
+</script>
+</body>
+</html>

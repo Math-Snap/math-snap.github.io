@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld("MathSnapDesktop", {
   version: () => ipcRenderer.invoke("version"),
   license: (action, params) => ipcRenderer.invoke("license", String(action), params || {}),
   checkUpdates: () => ipcRenderer.invoke("check-updates"),
+  onGoogleToken: cb => ipcRenderer.on("google-token", (e, t) => { try { cb(t); } catch (err) {} }),
   onUpdate: cb => ipcRenderer.on("update-status", (e, s) => { try { cb(s); } catch (err) {} }),
 });

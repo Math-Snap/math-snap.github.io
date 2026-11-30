@@ -16,7 +16,7 @@
   // the Windows app (Electron) adds window.MathSnapDesktop: files, printing to PDF, opening links
   const D = window.MathSnapDesktop || null;
   if (D) {
-    B.isDesktop = true; B.noGoogle = true;
+    B.isDesktop = true;
     if (D.checkUpdates && !D.store) B.checkUpdates = () => D.checkUpdates();
     if (D.onUpdate) D.onUpdate(s => call("onUpdateStatus", s));
   }
@@ -192,7 +192,19 @@
       if (name && String(name).trim()) { await cred.user.updateProfile({ displayName: String(name).trim() }); pushAuth(); }
     }).catch(fail);
     B.resetPassword = email => boot.then(() => auth.sendPasswordResetEmail(String(email).trim())).then(() => call("onAuthInfo", "reset_sent")).catch(fail);
+    // Windows: Google doesn't allow signing in inside an app window, so it happens in the normal browser
+    // (on math-snap.github.io), which hands the sign-in back to the app through the app's own local address.
+    let gState = "";
+    if (D && D.onGoogleToken) D.onGoogleToken(async ({ state, idToken }) => {
+      if (!gState || state !== gState || !idToken) return; gState = "";
+      try { await boot; await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken)); } catch (e) { fail(e); }
+    });
     B.signInGoogle = () => boot.then(() => {
+      if (D) {
+        gState = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+        D.openExternal("https://math-snap.github.io/google-signin.html?port=" + encodeURIComponent(location.port) + "&state=" + gState + "&lang=" + (window.lang || "he"));
+        return call("onAuthInfo", "google_browser");
+      }
       const p = new firebase.auth.GoogleAuthProvider();
       const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
       return standalone ? auth.signInWithRedirect(p) : auth.signInWithPopup(p);

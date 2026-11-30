@@ -19,6 +19,19 @@ function serve(){
   const server = http.createServer((req, res) => {
     let p;
     try { p = decodeURIComponent(new URL(req.url, "http://localhost").pathname); } catch (e) { res.writeHead(400); return res.end(); }
+    // Google sign-in coming back from the browser (see web-bridge.js): hand it to the window, then say "done"
+    if (p === "/signin-done") {
+      const q = new URL(req.url, "http://localhost").searchParams;
+      const state = q.get("state") || "", idToken = q.get("id_token") || "";
+      if (win && /^[0-9a-f]{32}$/.test(state) && idToken.length < 5000) {
+        win.webContents.send("google-token", { state, idToken });
+        if (win.isMinimized()) win.restore(); win.focus();
+      }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+      return res.end('<!doctype html><meta charset="utf-8"><title>Math Snap</title><body style="font:18px system-ui;text-align:center;padding:60px;background:#F2F4F9;color:#14182B">'
+        + '<h2>✓ You\'re signed in · התחברתם</h2><p>Go back to Math Snap. You can close this tab.<br>חזרו ל-Math Snap. אפשר לסגור את הלשונית.</p>'
+        + '<script>history.replaceState(null,"","/signin-done")</script>');
+    }
     if (p.endsWith("/")) p += "index.html";
     const file = path.normalize(path.join(ROOT, p));
     if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
