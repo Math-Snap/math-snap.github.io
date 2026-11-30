@@ -62,7 +62,8 @@ button[disabled]{opacity:.6;cursor:default}
       $("go").disabled = false;
       if (e && /popup-closed|cancelled-popup/.test(e.code || "")) return;
       show("ההתחברות לא הצליחה. נסו שוב.", "Sign-in didn't work. Try again.");
-      const d = document.createElement("p"); d.dir = "ltr"; d.style.fontSize = "12px"; d.textContent = (e && (e.code || e.message)) || ""; $("m").after(d);
+      let d = $("why"); if (!d) { d = document.createElement("p"); d.id = "why"; d.dir = "ltr"; d.style.fontSize = "12px"; $("m").after(d); }
+      d.textContent = (e && (e.code || e.message)) || "";
     }
   };
 })();
