@@ -130,6 +130,8 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun ready() = runOnUiThread { account.ready() }
         @JavascriptInterface fun authState(): String = account.state()
         @JavascriptInterface fun signInEmail(email: String, password: String) = runOnUiThread { account.signInEmail(email, password) }
+        @JavascriptInterface fun sendVerify() = runOnUiThread { account.sendVerify() }
+        @JavascriptInterface fun reloadUser() = runOnUiThread { account.reloadUser() }
         @JavascriptInterface fun signUpEmail(email: String, password: String, name: String) = runOnUiThread { account.signUpEmail(email, password, name) }
         @JavascriptInterface fun resetPassword(email: String) = runOnUiThread { account.resetPassword(email) }
         @JavascriptInterface fun signInGoogle() = runOnUiThread { account.signInGoogle() }
@@ -139,6 +141,8 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun checkCode() = runOnUiThread { account.checkCode() }
         @JavascriptInterface fun idToken() = runOnUiThread { account.idToken() }
         @JavascriptInterface fun report(json: String) = runOnUiThread { account.report(json) }
+        @JavascriptInterface fun startAds() = runOnUiThread { ads.start() }
+        @JavascriptInterface fun showAd() = runOnUiThread { ads.show() }
 
         // ---- Pro key (bought on the web): asks the Lemon Squeezy license service ----
         @JavascriptInterface fun licenseRequest(id: String, action: String, json: String) {
@@ -343,4 +347,5 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun js(code: String) = web.post { web.evaluateJavascript(code, null) }
+    private val ads by lazy { Ads(this) { code -> js(code) } }
 }

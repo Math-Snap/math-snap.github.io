@@ -202,6 +202,7 @@
 
   function openStudy(){
     if (!isPro()) return openPro("study");
+    if (window.proAd && proAd(() => openStudy())) return;
     view = { file: null, tab: "read" }; wrap.hidden = false; document.body.classList.add("noscroll"); renderList();
   }
   function closeStudy(){ wrap.hidden = true; document.body.classList.remove("noscroll"); }

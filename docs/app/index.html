@@ -609,6 +609,17 @@ table.proof tr.prolocked{filter:none;opacity:.8}
 @keyframes updfade{from{opacity:0}}@keyframes updpop{from{transform:scale(.85);opacity:0}}
 @media (prefers-reduced-motion:reduce){#updPop,#updPop .card{animation:none}}
 @media (max-width:440px){body.hasupd header h1{display:none}}
+.adsplan{display:flex;flex-direction:column;gap:8px;margin-top:14px;padding-top:14px;border-top:1.5px dashed var(--line)}
+.planlist{display:flex;flex-direction:column;gap:10px;margin:8px 0 12px}
+.plan{display:flex;align-items:center;gap:14px;text-align:start;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:16px;padding:14px;cursor:pointer;font:inherit}
+.plan:hover{border-color:var(--pen)}
+.plan i{font-style:normal;font-size:28px}
+.plan div{display:flex;flex-direction:column;gap:3px}
+.plan b{font-size:16px}.plan span{font-size:13.5px;color:var(--muted)}
+.verifybox{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.verifybox .vic{font-size:44px}.verifybox h2{margin:0}.verifybox p{margin:0;max-width:34ch}
+.verifybox .vnote{color:var(--muted);font-size:14px}.verifybox .vmsg{font-weight:600;color:var(--bad,#DC2626)}.verifybox .vmsg.ok{color:var(--ok,#16A34A)}
+.verifybox .btn{width:100%}
 </style>
 </head>
 <body>
@@ -2674,6 +2685,7 @@ function showProof(r, quiet, again){
   box.append(proofTable(r.rows));
   // without Pro, the first rows of the proof are shown and the rest are blurred
   const lockedRows = [...box.querySelectorAll("table.proof tbody tr")].slice(FREE_PROOF_ROWS);
+  if (lockedRows.length && adsPro()) proAd(() => {});
   if (!isPro() && lockedRows.length) { lockedRows.forEach(tr => { tr.classList.add("prolocked"); tr.setAttribute("aria-hidden", "true"); }); box.append(proLockBar(P("lockProof", lockedRows.length), "proof")); }
   const tg = askTargets(); let ab = null; if (tg.length && !r.noAsk) { ab = askBox(r, tg); if (ab) box.prepend(ab); }
   const rb = el("div", "resbar"); rb.append(stepToggle(again));
@@ -3069,7 +3081,11 @@ const ICON = {
 };
 const svgEl = html => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
 
-window.onAuth = st => { const proBefore = typeof isPro === "function" && isPro(); account = st && st.signedIn ? st : null; setTimeout(() => { if (typeof isPro === "function" && isPro() !== proBefore) proChanged(); }, 0); busy = false; if (account) { authMsg = null; if (!$("welcome").hidden) { hideWelcome(); tab("me"); } } renderMe(); refreshSaveBars(); };
+// an email account counts only after its email is confirmed (Google accounts already are)
+let waitVerify = null, verifyMsg = null;
+const confirmed = st => { waitVerify = st && st.signedIn && st.verified === false && st.provider === "password" ? st : null; return st && st.signedIn && !waitVerify ? st : null; };
+window.onVerifyInfo = code => { verifyMsg = code; renderMe(); };
+window.onAuth = st => { const proBefore = typeof isPro === "function" && isPro(); account = confirmed(st); if (account) verifyMsg = null; setTimeout(() => { if (typeof isPro === "function" && isPro() !== proBefore) proChanged(); }, 0); busy = false; if (account || waitVerify) { authMsg = null; if (!$("welcome").hidden) { hideWelcome(); tab("me"); } } renderMe(); refreshSaveBars(); };
 window.onAuthError = (code) => { busy = false; authMsg = { bad:true, key:"err_" + (UI.en["err_"+code] ? code : "other") }; renderMe(); };
 window.onAuthInfo = code => { busy = false; authMsg = code === "cancelled" ? null : { bad:false, key:"info_" + code }; renderMe(); };
 window.onHistory = list => { history = Array.isArray(list) ? list : []; if (!$("mePanel").hidden) renderMe(); refreshSaveBars(); };
@@ -3148,10 +3164,24 @@ function reopen(h){
 }
 
 let askDelete = false;
+function renderVerify(box){
+  const p = el("section", "panel verifybox"); p.dir = lang === "he" ? "rtl" : "ltr";
+  p.append(el("div", "vic", "✉️"), el("h2", null, pick("Confirm it's you", "מאשרים שזה אתם")));
+  const t = el("p"); t.append(document.createTextNode(pick("We sent a link to ", "שלחנו קישור לכתובת ")));
+  const em = el("b", null, waitVerify.email); em.dir = "ltr"; t.append(em, document.createTextNode(pick(". Open the email and tap the link, then come back and tap the button.", ". פתחו את המייל ולחצו על הקישור, ואז חזרו ולחצו על הכפתור.")));
+  p.append(t, el("p", "vnote", pick("Can't find it? Look in Spam or Promotions.", "לא מוצאים? חפשו בספאם או בקידומי מכירות.")));
+  const msgs = { sent: pick("Sent again ✓", "נשלח שוב ✓"), wait: pick("Wait a minute before sending again.", "חכו דקה לפני ששולחים שוב."), notyet: pick("Not confirmed yet. Open the link in the email first.", "עוד לא אושר. קודם פותחים את הקישור במייל.") };
+  if (verifyMsg && msgs[verifyMsg]) p.append(el("p", "vmsg" + (verifyMsg === "sent" ? " ok" : ""), msgs[verifyMsg]));
+  const go = el("button", "btn", pick("I confirmed it", "אישרתי")); go.type = "button"; go.onclick = () => { verifyMsg = null; try { Android.reloadUser(); } catch (e) {} };
+  const again = el("button", "btn quiet", pick("Send the link again", "לשלוח שוב את הקישור")); again.type = "button"; again.onclick = () => { try { Android.sendVerify(); } catch (e) {} };
+  const out = el("button", "linkbtn", T("signOut")); out.type = "button"; out.onclick = () => { waitVerify = null; try { Android.signOut(); } catch (e) {} renderMe(); };
+  p.append(go, again, out); box.append(p);
+}
 function renderMe(){
   const box = $("mePanel"); if (!box) return;
   box.innerHTML = "";
   box.append(proCard());
+  if (!account && waitVerify) return renderVerify(box);
   if (!account) return renderSignIn(box);
   // profile
   const prof = el("section", "panel");
@@ -4011,7 +4041,30 @@ async function removeKey(){
   if (keyPro && keyPro.key && keyPro.instance) licenseApi("deactivate", { license_key: keyPro.key, instance_id: keyPro.instance });
   keyPro = null; saveKey(); proChanged();
 }
-const isPro = () => !!proState.pro || isOwner() || keyActive() || codeActive();
+const realPro = () => !!proState.pro || isOwner() || keyActive() || codeActive();
+// "Pro with ads" (Android): Pro tools are free, and a full-screen ad shows each time one opens
+const adsAvail = () => typeof Android !== "undefined" && typeof Android.showAd === "function";
+let adsPlan = (() => { try { return localStorage.getItem("proAds") === "1"; } catch (e) { return false; } })();
+const adsPro = () => adsPlan && adsAvail() && !realPro();
+const isPro = () => realPro() || adsPro();
+function setAdsPlan(on){
+  const was = isPro(); adsPlan = !!on; try { on ? localStorage.setItem("proAds", "1") : localStorage.removeItem("proAds"); } catch (e) {}
+  if (on && adsAvail()) try { Android.startAds(); } catch (e) {}
+  if (was !== isPro()) proChanged(); else try { renderPaywall(proFocus); } catch (e) {}
+}
+if (adsPro()) setTimeout(() => { try { Android.startAds(); } catch (e) {} }, 3000);
+// before a Pro tool opens: an ad, then the tool (true = wait, the tool runs after the ad)
+let adPass = false, adNext = null, lastAd = 0;
+window.onAdDone = () => { const f = adNext; adNext = null; if (f) { adPass = true; try { f(); } finally { adPass = false; } } };
+function proAd(then){
+  if (!adsPro() || adPass) return false;
+  if (Date.now() - lastAd < 60000) return false;   // at most one ad a minute (Google's rules on ads that pop up too often)
+  lastAd = Date.now(); adNext = then;
+  try { Android.showAd(); } catch (e) { adNext = null; return false; }
+  setTimeout(() => { if (adNext === then) window.onAdDone(); }, 15000);   // never get stuck waiting
+  return true;
+}
+window.proAd = proAd;
 const PS = {
   title: ["Math Snap Pro", "Math Snap Pro"],
   sub: ["Everything to learn math, not just get answers.", "כל מה שצריך כדי ללמוד, לא רק לקבל תשובה."],
@@ -4197,7 +4250,7 @@ function renderPaywall(feature){
   }
   box.append(list);
   const foot = el("div", "profoot");
-  if (isPro()) {
+  if (realPro()) {
     foot.append(el("p", "prohave", proState.pro || keyActive() || codeActive() ? P("have") : P("haveOwner")));
     if (proState.pro && proState.play) { const m = el("button", "btn quiet", P("manage")); m.type = "button"; m.onclick = () => { try { Android.managePro(); } catch (e) {} }; foot.append(m); }
     else if (keyActive()) {
@@ -4227,14 +4280,48 @@ function renderPaywall(feature){
     foot.append(el("p", "proterms", P("termsSite")));
     foot.append(keyForm(false));
   }
+  if (!realPro() && adsAvail()) foot.append(adsChoice());
   box.append(foot);
   if (feature) setTimeout(() => { const on = list.querySelector("li.on"); if (on) on.scrollIntoView({ block: "nearest" }); }, 60);
 }
+
+// the three plans: the normal app, Pro with ads, or Pro bought
+function adsChoice(){
+  const w = el("div", "adsplan");
+  if (adsPro()) {
+    w.append(el("p", "prohave", pick("📺 You have Pro with ads: Pro tools are free, with an ad before each one.", "📺 יש לך Pro עם פרסומות: כלי ה-Pro בחינם, עם פרסומת לפני כל אחד.")));
+    const off = el("button", "linkbtn", pick("Switch to the normal app (no ads, no Pro)", "לעבור לאפליקציה הרגילה (בלי פרסומות, בלי Pro)")); off.type = "button"; off.onclick = () => setAdsPlan(false);
+    w.append(el("p", "proterms", pick("Buy Pro above to remove the ads.", "קונים Pro למעלה כדי להסיר את הפרסומות.")), off);
+  } else {
+    w.append(el("p", "proterms", pick("Or get Pro for free, with ads:", "או Pro בחינם, עם פרסומות:")));
+    const on = el("button", "btn quiet", pick("📺 Pro free with ads", "📺 Pro בחינם עם פרסומות")); on.type = "button"; on.onclick = () => setAdsPlan(true);
+    w.append(on, el("p", "proterms", pick("An ad shows each time you open a Pro tool. You can switch back any time.", "פרסומת מופיעה בכל פעם שפותחים כלי Pro. אפשר לחזור בכל רגע.")));
+  }
+  return w;
+}
+function openPlanChooser(){
+  try { localStorage.setItem("planAsked", "1"); } catch (e) {}
+  const box = $("proInner"); box.innerHTML = ""; sheetHead(box, pick("How do you want to use Math Snap?", "איך תרצו להשתמש ב-\u2068Math Snap\u2069?"));
+  const plans = [
+    ["🆓", pick("The normal app", "האפליקציה הרגילה"), pick("Free, no ads. Solving, steps, lessons and more.", "בחינם, בלי פרסומות. פתרון, שלבים, שיעורים ועוד."), () => { setAdsPlan(false); closeProSheet(); }],
+    ["📺", pick("Pro free with ads", "Pro בחינם עם פרסומות"), pick("Every Pro tool, free. An ad shows each time you open one.", "כל כלי ה-Pro בחינם. פרסומת מופיעה בכל פעם שפותחים אחד."), () => { setAdsPlan(true); closeProSheet(); }],
+    ["⭐", pick("Pro", "Pro"), pick("Every Pro tool, no ads.", "כל כלי ה-Pro, בלי פרסומות."), () => { renderPaywall(null); }]];
+  const list = el("div", "planlist");
+  plans.forEach(([ic, t, d, go]) => { const b = el("button", "plan"); b.type = "button"; const tx = el("div"); tx.append(el("b", null, t), el("span", null, d)); b.append(el("i", null, ic), tx); b.onclick = go; list.append(b); });
+  box.append(list, el("p", "proterms", pick("You can change this any time under Pro.", "אפשר לשנות את זה בכל רגע במסך ה-Pro.")));
+  openProSheet("pay");
+}
+// ask once, when nothing else is open (not over the welcome screen or another sheet)
+(function askPlan(){ let asked = false; try { asked = !!localStorage.getItem("planAsked"); } catch (e) {}
+  if (asked || !adsAvail() || realPro()) return;
+  if (!$("welcome").hidden || !$("proSheet").hidden) return setTimeout(askPlan, 4000);
+  setTimeout(() => { if ($("welcome").hidden && $("proSheet").hidden) openPlanChooser(); else askPlan(); }, 4000); })();
 
 // ---- practice ----
 let practiceSet = null;
 function startPractice(src){
   if (!isPro()) return openPro("practice");
+  if (proAd(() => startPractice(src))) return;
   const box = $("proInner"); box.innerHTML = ""; sheetHead(box, P("practice"));
   practiceSet = { src, items: ProCore.practice(Solver.solve, src, lang, 5), i: 0, score: 0, answered: false };
   openProSheet("practice");
@@ -4284,6 +4371,7 @@ function renderPractice(){
 // ---- mistake checker ----
 function openChecker(){
   if (!isPro()) return openPro("check");
+  if (proAd(() => openChecker())) return;
   const box = $("proInner"); box.innerHTML = ""; sheetHead(box, P("ckTitle"));
   box.append(el("p", "hint", P("ckHelp")));
   const ta = document.createElement("textarea"); ta.className = "cktext"; ta.dir = "ltr"; ta.rows = 7; ta.spellcheck = false; ta.setAttribute("autocapitalize", "off");
@@ -4328,6 +4416,7 @@ const shortAns = a => plain(a).replace(/\s*≈\s*[−-]?[\d.]+/g, "").replace(/\
 // ---- PDF: the phone's print screen, showing only the results ----
 function exportPdf(which){
   if (!isPro()) return openPro("pdf");
+  if (proAd(() => exportPdf(which))) return;
   document.body.dataset.print = which;
   try { Android.printPage("Math Snap"); } catch (e) { try { window.print(); } catch (e2) {} }
 }
@@ -4761,7 +4850,7 @@ setTimeout(dailyBadge, 0);
 applyUI();
 setLang(lang);
 solveNow(true);
-if (ACC) { try { const st = JSON.parse(Android.authState()); account = st.signedIn ? st : null; } catch(e) {} try { Android.ready(); } catch(e) {} }
+if (ACC) { try { const st = JSON.parse(Android.authState()); account = confirmed(st); } catch(e) {} try { Android.ready(); } catch(e) {} }
 if (ACC && !account && !seenWelcome()) showWelcome();
 </script>
 <script src="study.js"></script>

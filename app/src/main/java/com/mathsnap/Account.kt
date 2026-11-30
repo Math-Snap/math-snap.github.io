@@ -137,6 +137,7 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
             .put("email", u.email ?: "")
             .put("name", u.displayName ?: "")
             .put("provider", u.providerData.map { it.providerId }.firstOrNull { it != "firebase" } ?: "password")
+            .put("verified", u.isEmailVerified)
             .toString()
     }
 
@@ -180,6 +181,24 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
         js("window.onAuthError && onAuthError(" + JSONObject.quote(code) + "," + JSONObject.quote(e?.message ?: "") + ")")
     }
 
+    // ---------- confirming the email: the account works only after the link in the email is opened ----------
+    fun sendVerify() {
+        val u = auth.currentUser ?: return
+        u.sendEmailVerification()
+            .addOnSuccessListener { js("window.onVerifyInfo && onVerifyInfo('sent')") }
+            .addOnFailureListener { js("window.onVerifyInfo && onVerifyInfo('wait')") }
+    }
+
+    fun reloadUser() {
+        val u = auth.currentUser ?: return
+        u.reload().addOnCompleteListener {
+            val v = auth.currentUser?.isEmailVerified == true
+            if (v) { auth.currentUser?.getIdToken(true) }
+            pushAuth()
+            if (!v) js("window.onVerifyInfo && onVerifyInfo('notyet')")
+        }
+    }
+
     fun signInEmail(email: String, password: String) {
         auth.signInWithEmailAndPassword(email.trim(), password)
             .addOnFailureListener { fail(it) }
@@ -188,6 +207,7 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
     fun signUpEmail(email: String, password: String, name: String) {
         auth.createUserWithEmailAndPassword(email.trim(), password)
             .addOnSuccessListener { res ->
+                res.user?.sendEmailVerification()
                 if (name.isNotBlank()) {
                     res.user?.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(name.trim()).build())
                         ?.addOnCompleteListener { pushAuth() }

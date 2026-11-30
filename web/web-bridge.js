@@ -123,7 +123,7 @@
     })().catch(e => { console.error(e); });
 
     const state = () => user
-      ? { signedIn: true, uid: user.uid, email: user.email || "", name: user.displayName || "", provider: (user.providerData[0] || {}).providerId || "password" }
+      ? { signedIn: true, uid: user.uid, email: user.email || "", name: user.displayName || "", provider: (user.providerData[0] || {}).providerId || "password", verified: !!user.emailVerified }
       : { signedIn: false };
     const pushAuth = () => call("onAuth", state());
     B.idToken = () => { boot.then(() => user ? user.getIdToken(false) : "").then(t => call("onIdToken", t || ""), () => call("onIdToken", "")); };
@@ -149,6 +149,8 @@
           at: firebase.firestore.FieldValue.serverTimestamp() }).then(() => { try { localStorage.setItem(key, "1"); } catch (e) {} }, () => {});
       } catch (e) {}
     }
+    B.sendVerify = () => boot.then(() => user && user.sendEmailVerification()).then(() => call("onVerifyInfo", "sent"), () => call("onVerifyInfo", "wait"));
+    B.reloadUser = () => boot.then(async () => { if (!user) return; await user.reload(); user = auth.currentUser; if (user.emailVerified) await user.getIdToken(true); pushAuth(); if (!user.emailVerified) call("onVerifyInfo", "notyet"); });
     B.authState = () => JSON.stringify(state());
     // Pro codes: each code works once, for one account (see the Firestore rules for proCodes)
     const denied = e => e && e.code === "permission-denied";
@@ -169,6 +171,7 @@
     B.signInEmail = (email, pass) => boot.then(() => auth.signInWithEmailAndPassword(String(email).trim(), pass)).catch(fail);
     B.signUpEmail = (email, pass, name) => boot.then(async () => {
       const cred = await auth.createUserWithEmailAndPassword(String(email).trim(), pass);
+      try { await cred.user.sendEmailVerification(); } catch (e) {}
       if (name && String(name).trim()) { await cred.user.updateProfile({ displayName: String(name).trim() }); pushAuth(); }
     }).catch(fail);
     B.resetPassword = email => boot.then(() => auth.sendPasswordResetEmail(String(email).trim())).then(() => call("onAuthInfo", "reset_sent")).catch(fail);

@@ -23,6 +23,10 @@
             </intent-filter>
         </activity>
 
+        <!-- AdMob app ID: Google's TEST ID. Replace with the real one from AdMob before publishing. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

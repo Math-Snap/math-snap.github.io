@@ -13,8 +13,8 @@ android {
         applicationId = "com.mathsnap"
         minSdk = 24
         targetSdk = 36
-        versionCode = 66
-        versionName = "9.9"
+        versionCode = 67
+        versionName = "10.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -84,4 +84,6 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     // Pro subscription through Google Play
     implementation("com.android.billingclient:billing-ktx:8.0.0")
+    // "Pro with ads"
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 }
