@@ -54,7 +54,7 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
     fun start() {
         auth.addAuthStateListener {
             pushAuth()
-            if (it.currentUser != null) { listenHistory(); checkCode() } else { stopHistory(); js("window.onCodePro && onCodePro(false)") }
+            if (it.currentUser != null) { listenHistory(); checkCode(); countMember() } else { stopHistory(); js("window.onCodePro && onCodePro(false)") }
         }
         watchNetwork()
         countPhone()
@@ -78,6 +78,20 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
             if (!prefs.getBoolean("installSent", false)) data["first"] = FieldValue.serverTimestamp()
             db.collection("installs").document(id).set(data, SetOptions.merge())
                 .addOnSuccessListener { prefs.edit().putString("pingDay", today).putBoolean("installSent", true).apply() }
+        } catch (e: Exception) { /* counting must never get in the way */ }
+    }
+
+    // ---------- counting accounts: one entry per account, with the day it was made (no name or email) ----------
+    private fun countMember() {
+        try {
+            val u = auth.currentUser ?: return
+            val key = "memberSent_" + u.uid
+            if (prefs.getBoolean(key, false)) return
+            val made = u.metadata?.creationTimestamp ?: System.currentTimeMillis()
+            val data = hashMapOf<String, Any>("created" to com.google.firebase.Timestamp(java.util.Date(made)),
+                "platform" to "android", "at" to FieldValue.serverTimestamp())
+            db.collection("members").document(u.uid).set(data)
+                .addOnSuccessListener { prefs.edit().putBoolean(key, true).apply() }
         } catch (e: Exception) { /* counting must never get in the way */ }
     }
 

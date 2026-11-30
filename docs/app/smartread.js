@@ -18,6 +18,7 @@
   });
 
   window.SmartRead = {
+    token,
     lastWasSmart: false,
     available(){
       try { return !!SERVER && navigator.onLine !== false && typeof isPro === "function" && isPro() && !!account; } catch (e) { return false; }

@@ -13,8 +13,8 @@ android {
         applicationId = "com.mathsnap"
         minSdk = 24
         targetSdk = 36
-        versionCode = 64
-        versionName = "9.7"
+        versionCode = 65
+        versionName = "9.8"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 

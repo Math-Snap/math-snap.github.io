@@ -3186,6 +3186,8 @@ function renderMe(){
   }
   prof.append(del);
   box.append(prof);
+  // the owner's numbers (only in the owner's profile)
+  try { const os = window.OwnerStats && OwnerStats.card(); if (os) box.append(os); } catch (e) {}
   // history
   const hp = el("section", "panel");
   const head = el("div", "phead"); head.append(el("h2", null, T("myProblems"))); hp.append(head);
@@ -4751,6 +4753,7 @@ if (ACC && !account && !seenWelcome()) showWelcome();
 <script src="smartread.js"></script>
 <script src="photofix.js"></script>
 <script src="report.js"></script>
+<script src="ownerstats.js"></script>
 <script src="menu.js"></script>
 <script src="install-gate.js"></script>
 <script>

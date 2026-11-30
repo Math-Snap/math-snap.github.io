@@ -975,6 +975,15 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.token.email_verified == true
         && request.auth.token.email in ['eitanski11@gmail.com', 'eitandror2012@gmail.com'];
     }
+    match /members/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['created', 'platform', 'at'])
+        && request.resource.data.created is timestamp
+        && request.resource.data.platform in ['android', 'ios', 'web', 'windows']
+        && request.resource.data.at == request.time;
+      allow read: if request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email == 'eitandror2012@gmail.com';
+    }
   }
 }`;
   async function phones(){
