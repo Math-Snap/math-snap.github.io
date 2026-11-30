@@ -139,14 +139,15 @@
       call("onAuthError", CODES[code] || "other", (e && e.message) || "");
     }
 
-    // counting accounts: one entry per account, with the day it was made (no name or email)
+    // the account list for the owner: email, name, the day it was made, last seen (never the password)
     function countMember(u){
       try {
-        const key = "memberSent_" + u.uid; if (localStorage.getItem(key)) return;
+        const today = new Date().toISOString().slice(0, 10), key = "memberDay_" + u.uid; if (localStorage.getItem(key) === today) return;
         const made = u.metadata && u.metadata.creationTime ? new Date(u.metadata.creationTime) : new Date();
         const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
         db.collection("members").doc(u.uid).set({ created: firebase.firestore.Timestamp.fromDate(made), platform: D ? "windows" : ios ? "ios" : "web",
-          at: firebase.firestore.FieldValue.serverTimestamp() }).then(() => { try { localStorage.setItem(key, "1"); } catch (e) {} }, () => {});
+          at: firebase.firestore.FieldValue.serverTimestamp(), email: u.email || "", name: String(u.displayName || "").slice(0, 80) })
+          .then(() => { try { localStorage.setItem(key, today); } catch (e) {} }, () => {});
       } catch (e) {}
     }
     B.sendVerify = () => boot.then(() => user && user.sendEmailVerification()).then(() => call("onVerifyInfo", "sent"), () => call("onVerifyInfo", "wait"));

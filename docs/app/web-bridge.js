@@ -65,7 +65,7 @@
     } catch (e) { return file; }
   }
 
-  B.appVersion = "10.0";
+  B.appVersion = "10.1";
   B.appPlatform = D ? "windows" : (/iPhone|iPad|iPod/.test(navigator.userAgent) ? "ios" : "web");
   let worker = null, hebWorker = null;
   async function scan(file) {
@@ -139,14 +139,15 @@
       call("onAuthError", CODES[code] || "other", (e && e.message) || "");
     }
 
-    // counting accounts: one entry per account, with the day it was made (no name or email)
+    // the account list for the owner: email, name, the day it was made, last seen (never the password)
     function countMember(u){
       try {
-        const key = "memberSent_" + u.uid; if (localStorage.getItem(key)) return;
+        const today = new Date().toISOString().slice(0, 10), key = "memberDay_" + u.uid; if (localStorage.getItem(key) === today) return;
         const made = u.metadata && u.metadata.creationTime ? new Date(u.metadata.creationTime) : new Date();
         const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
         db.collection("members").doc(u.uid).set({ created: firebase.firestore.Timestamp.fromDate(made), platform: D ? "windows" : ios ? "ios" : "web",
-          at: firebase.firestore.FieldValue.serverTimestamp() }).then(() => { try { localStorage.setItem(key, "1"); } catch (e) {} }, () => {});
+          at: firebase.firestore.FieldValue.serverTimestamp(), email: u.email || "", name: String(u.displayName || "").slice(0, 80) })
+          .then(() => { try { localStorage.setItem(key, today); } catch (e) {} }, () => {});
       } catch (e) {}
     }
     B.sendVerify = () => boot.then(() => user && user.sendEmailVerification()).then(() => call("onVerifyInfo", "sent"), () => call("onVerifyInfo", "wait"));
@@ -266,7 +267,7 @@
       const tr = [{ fieldPath: "last", setToServerValue: "REQUEST_TIME" }, { fieldPath: "opens", increment: { integerValue: "1" } }];
       if (!localStorage.getItem("installSent")) tr.push({ fieldPath: "first", setToServerValue: "REQUEST_TIME" });
       fetch("https://firestore.googleapis.com/v1/" + base + ":commit", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ writes: [{ update: { name: base + "/installs/" + id, fields: { platform: { stringValue: D ? "windows" : ios ? "ios" : "web" }, version: { stringValue: "10.0" } } },
+        body: JSON.stringify({ writes: [{ update: { name: base + "/installs/" + id, fields: { platform: { stringValue: D ? "windows" : ios ? "ios" : "web" }, version: { stringValue: "10.1" } } },
           updateMask: { fieldPaths: ["platform", "version"] }, updateTransforms: tr }] }) })
         .then(r => { if (r.ok) { localStorage.setItem("pingDay", day); localStorage.setItem("installSent", "1"); } }).catch(() => {});
     }

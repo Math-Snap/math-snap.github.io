@@ -81,17 +81,20 @@ class Account(private val activity: AppCompatActivity, private val js: (String) 
         } catch (e: Exception) { /* counting must never get in the way */ }
     }
 
-    // ---------- counting accounts: one entry per account, with the day it was made (no name or email) ----------
+    // ---------- the account list for the owner: email, name, the day it was made, last seen (never the password) ----------
     private fun countMember() {
         try {
             val u = auth.currentUser ?: return
-            val key = "memberSent_" + u.uid
-            if (prefs.getBoolean(key, false)) return
+            // once a day: so the owner's list shows when each account was last seen
+            val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            val key = "memberDay_" + u.uid
+            if (prefs.getString(key, "") == today) return
             val made = u.metadata?.creationTimestamp ?: System.currentTimeMillis()
             val data = hashMapOf<String, Any>("created" to com.google.firebase.Timestamp(java.util.Date(made)),
-                "platform" to "android", "at" to FieldValue.serverTimestamp())
+                "platform" to "android", "at" to FieldValue.serverTimestamp(),
+                "email" to (u.email ?: ""), "name" to (u.displayName ?: "").take(80))
             db.collection("members").document(u.uid).set(data)
-                .addOnSuccessListener { prefs.edit().putBoolean(key, true).apply() }
+                .addOnSuccessListener { prefs.edit().putString(key, today).apply() }
         } catch (e: Exception) { /* counting must never get in the way */ }
     }
 

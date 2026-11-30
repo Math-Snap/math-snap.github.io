@@ -3073,7 +3073,7 @@ const svgEl = html => { const t = document.createElement("template"); t.innerHTM
 let waitVerify = null, verifyMsg = null;
 const confirmed = st => { waitVerify = st && st.signedIn && st.verified === false && st.provider === "password" ? st : null; return st && st.signedIn && !waitVerify ? st : null; };
 window.onVerifyInfo = code => { verifyMsg = code; renderMe(); };
-window.onAuth = st => { const proBefore = typeof isPro === "function" && isPro(); account = confirmed(st); if (account) verifyMsg = null; setTimeout(() => { if (typeof isPro === "function" && isPro() !== proBefore) proChanged(); }, 0); busy = false; if (account || waitVerify) { authMsg = null; if (!$("welcome").hidden) { hideWelcome(); tab("me"); } } renderMe(); refreshSaveBars(); };
+window.onAuth = st => { const proBefore = typeof isPro === "function" && isPro(); account = confirmed(st); if (account) verifyMsg = null; if (account) setTimeout(() => { try { checkGrant(); } catch (e) {} }, 500); setTimeout(() => { if (typeof isPro === "function" && isPro() !== proBefore) proChanged(); }, 0); busy = false; if (account || waitVerify) { authMsg = null; if (!$("welcome").hidden) { hideWelcome(); tab("me"); } } renderMe(); refreshSaveBars(); };
 window.onAuthError = (code) => { busy = false; authMsg = { bad:true, key:"err_" + (UI.en["err_"+code] ? code : "other") }; renderMe(); };
 window.onAuthInfo = code => { busy = false; authMsg = code === "cancelled" ? null : { bad:false, key:"info_" + code }; renderMe(); };
 window.onHistory = list => { history = Array.isArray(list) ? list : []; if (!$("mePanel").hidden) renderMe(); refreshSaveBars(); };
@@ -4029,7 +4029,24 @@ async function removeKey(){
   if (keyPro && keyPro.key && keyPro.instance) licenseApi("deactivate", { license_key: keyPro.key, instance_id: keyPro.instance });
   keyPro = null; saveKey(); proChanged();
 }
-const realPro = () => !!proState.pro || isOwner() || keyActive() || codeActive();
+// Pro the owner gave this account (from the owner's account list). Checked often, so it turns on/off without updating the app.
+let grantUid = (() => { try { return localStorage.getItem("proGrantUid") || ""; } catch (e) { return ""; } })();
+const grantActive = () => !!(account && account.uid && grantUid === account.uid);
+async function checkGrant(){
+  if (!account || !account.uid || !window.SmartRead || !SmartRead.token) return;
+  const tok = await SmartRead.token(); if (!tok) return;
+  let r; try { r = await fetch("https://firestore.googleapis.com/v1/projects/math-snap-529bc/databases/(default)/documents/grants/" + account.uid, { headers: { Authorization: "Bearer " + tok } }); } catch (e) { return; }
+  let on;
+  if (r.status === 404) on = false;
+  else if (r.ok) { const d = await r.json().catch(() => ({})); on = !!(d.fields && d.fields.pro && d.fields.pro.booleanValue); }
+  else return;   // no answer: keep what we know
+  const was = isPro(); grantUid = on ? account.uid : (grantUid === account.uid ? "" : grantUid);
+  try { grantUid ? localStorage.setItem("proGrantUid", grantUid) : localStorage.removeItem("proGrantUid"); } catch (e) {}
+  if (was !== isPro()) proChanged();
+}
+setInterval(checkGrant, 3 * 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkGrant(); });
+const realPro = () => !!proState.pro || isOwner() || keyActive() || codeActive() || grantActive();
 // "Pro with ads" (Android): Pro tools are free, and a full-screen ad shows each time one opens
 const adsAvail = () => typeof Android !== "undefined" && typeof Android.showAd === "function";
 let adsPlan = (() => { try { return localStorage.getItem("proAds") === "1"; } catch (e) { return false; } })();
@@ -4246,6 +4263,8 @@ function renderPaywall(feature){
       const m = el("button", "btn quiet", P("manage")); m.type = "button"; m.onclick = () => { try { Android.openUrl(PRO_WEB.portal); } catch (e) {} };
       const rm = el("button", "linkbtn", P("keyRemove")); rm.type = "button"; rm.onclick = () => removeKey();
       foot.append(m, rm);
+    } else if (grantActive()) {
+      foot.append(el("p", "proterms", pick("Pro was given to your account by Math Snap 🎁", "Pro ניתן לחשבון שלך על ידי Math Snap 🎁")));
     } else if (codeActive()) {
       foot.append(el("p", "proterms", P("codeOn", account && account.email)));
     }
@@ -4839,6 +4858,7 @@ applyUI();
 setLang(lang);
 solveNow(true);
 if (ACC) { try { const st = JSON.parse(Android.authState()); account = confirmed(st); } catch(e) {} try { Android.ready(); } catch(e) {} }
+setTimeout(() => { try { checkGrant(); } catch (e) {} }, 2500);
 if (ACC && !account && !seenWelcome()) showWelcome();
 </script>
 <script src="study.js"></script>

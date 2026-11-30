@@ -977,12 +977,19 @@ service cloud.firestore {
     }
     match /members/{uid} {
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['created', 'platform', 'at'])
+        && request.resource.data.keys().hasOnly(['created', 'platform', 'at', 'email', 'name'])
         && request.resource.data.created is timestamp
         && request.resource.data.platform in ['android', 'ios', 'web', 'windows']
+        && request.resource.data.get('email', '') == request.auth.token.get('email', '')
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 80
         && request.resource.data.at == request.time;
-      allow read: if request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.email == 'eitandror2012@gmail.com';
+      allow read: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'eitandror2012@gmail.com';
+    }
+    match /grants/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || (request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'eitandror2012@gmail.com'));
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'eitandror2012@gmail.com'
+        && request.resource.data.keys().hasOnly(['pro', 'at']) && request.resource.data.pro is bool;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'eitandror2012@gmail.com';
     }
   }
 }`;
