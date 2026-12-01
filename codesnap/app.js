@@ -580,6 +580,11 @@ function renderMe(main){
   const r1 = el("div"); r1.style.cssText = "display:flex;align-items:center;gap:12px;flex-wrap:wrap"; r1.append(el("b", null, t("שפת האפליקציה", "App language"))); const s1 = el("div", "seg"); for (const [k, lb2] of [["he", "עברית"], ["en", "English"]]) { const b = el("button", S.ui === k ? "on" : "", lb2); b.type = "button"; b.onclick = () => setUi(k); s1.append(b); } r1.append(s1);
   const r2 = el("div"); r2.style.cssText = "display:flex;align-items:center;gap:12px;flex-wrap:wrap"; r2.append(el("b", null, t("שפת תכנות", "Programming language"))); const s2 = el("div", "seg"); s2.dir = "ltr"; for (const [k, lb2] of [["java", "Java"], ["cs", "C#"]]) { const b = el("button", S.lang === k ? "on" : "", lb2); b.type = "button"; b.onclick = () => { S.lang = k; store.set("lang", k); render(); }; s2.append(b); } r2.append(s2);
   set.append(r1, r2);
+  // on the website: a button to get the Android app (inside the app itself there's no need)
+  if (location.host !== "appassets.androidplatform.net") {
+    const dl = el("a", "btn go", t("📲 להורדת האפליקציה לאנדרואיד", "📲 Get the Android app")); dl.href = "https://github.com/Math-Snap/math-snap.github.io/releases/latest/download/CodeSnap.apk"; dl.style.cssText = "align-self:flex-start;text-decoration:none";
+    set.append(dl);
+  }
   const about = el("p", null, t("Code Snap מריץ את הקוד שלכם בתוך האפליקציה עצמה, בלי שרת. בגלל זה טבלת המעקב וההסברים תמיד מדויקים. מאותם יוצרים של Math Snap.", "Code Snap runs your code inside the app itself, with no server. That's why the trace table and the explanations are always exact. From the makers of Math Snap."));
   about.style.cssText = "color:var(--mut);font-size:13.5px;margin:0"; set.append(about);
   main.append(set);
@@ -615,5 +620,13 @@ function render(){
   if (S.tab === "ide") renderIDE(main); else if (S.tab === "learn") renderLearn(main); else if (S.tab === "practice") renderPractice(main); else renderMe(main);
 }
 render();
-window.CodeSnap = { S, render, loadCode, openChallenge };
+// the phone's back button: close what's open, step by step
+function back(){
+  if (document.querySelector(".menu")) { closeMenus(); return true; }
+  if (S.tab === "learn" && S.lesson) { S.lesson = null; render(); return true; }
+  if (S.tab !== "ide") { S.tab = "ide"; render(); return true; }
+  if (S.mission) { S.mission = null; render(); return true; }
+  return false;
+}
+window.CodeSnap = { S, render, loadCode, openChallenge, back };
 })();

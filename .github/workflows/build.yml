@@ -44,7 +44,9 @@ jobs:
         run: gradle assembleDebug
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk MathSnap.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk MathSnap.apk
+          cp codeapp/build/outputs/apk/debug/codeapp-debug.apk CodeSnap.apk
 
       - name: Build the Google Play bundle (only when the upload key is set)
         env:
@@ -59,6 +61,7 @@ jobs:
           export UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
           gradle bundleRelease
           cp app/build/outputs/bundle/release/app-release.aab MathSnap-PlayStore.aab
+          cp codeapp/build/outputs/bundle/release/codeapp-release.aab CodeSnap-PlayStore.aab
           rm -f "$RUNNER_TEMP/upload.jks"
 
       - name: Read the app version
@@ -78,6 +81,8 @@ jobs:
           path: |
             MathSnap.apk
             MathSnap-PlayStore.aab
+            CodeSnap.apk
+            CodeSnap-PlayStore.aab
             version.json
           if-no-files-found: ignore
 
@@ -169,10 +174,12 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: Math Snap ${{ needs.build.outputs.version }} (build ${{ github.run_number }})
-          body: "Android: MathSnap.apk · Windows: MathSnap-Setup.exe"
+          body: "Android: MathSnap.apk · Code Snap for Android: CodeSnap.apk · Windows: MathSnap-Setup.exe"
           fail_on_unmatched_files: false
           files: |
             out/MathSnap.apk
+            out/CodeSnap.apk
+            out/CodeSnap-PlayStore.aab
             out/version.json
             out/MathSnap-PlayStore.aab
             out/MathSnap-Setup.exe
