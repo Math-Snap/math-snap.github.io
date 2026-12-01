@@ -96,3 +96,18 @@ icon(512).save(OUT / "icon-512.png")
 icon(180, rounded=False).save(OUT / "apple-touch-icon.png")
 icon(512, pad=0.12, rounded=False).save(OUT / "icon-maskable-512.png")
 print("built", OUT)
+
+# ---- Code Snap (codesnap/ → docs/code/) ----
+CS_SRC = ROOT / "codesnap"
+CS_OUT = ROOT / "docs" / "code"
+if CS_SRC.exists():
+    if CS_OUT.exists(): shutil.rmtree(CS_OUT)
+    CS_OUT.mkdir(parents=True)
+    hh = hashlib.sha1()
+    for f in sorted(CS_SRC.iterdir()):
+        if f.is_file() and f.suffix in (".html", ".js", ".png", ".webmanifest"):
+            hh.update(f.read_bytes())
+            shutil.copy(f, CS_OUT / f.name)
+    sw = (CS_OUT / "sw.js").read_text().replace("__BUILD__", hh.hexdigest()[:10])
+    (CS_OUT / "sw.js").write_text(sw)
+    print("built", CS_OUT)
