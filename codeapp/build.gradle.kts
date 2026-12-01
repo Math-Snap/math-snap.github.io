@@ -12,8 +12,9 @@ android {
         applicationId = "com.codesnap.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // raise both when Code Snap changes, so the app offers the update
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // the app's screens are the files in codesnap/, packed inside the app so it works offline

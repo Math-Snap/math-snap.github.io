@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
     private var pickCallback: ValueCallback<Array<Uri>>? = null
     private var photoUri: Uri? = null
     private val home = "https://appassets.androidplatform.net/assets/index.html"
+    private lateinit var updater: Updater
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,7 +93,14 @@ class MainActivity : Activity() {
                 return try { startActivityForResult(chooser, PICK); true } catch (_: ActivityNotFoundException) { pickCallback = null; false }
             }
         }
+        // the page can ask: which version am I, and is there an update (the "Me" screen)
+        updater = Updater(this)
+        web.addJavascriptInterface(object {
+            @JavascriptInterface fun version(): String = updater.currentName()
+            @JavascriptInterface fun checkUpdate() = runOnUiThread { updater.check(false) }
+        }, "CodeSnapAndroid")
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(home)
+        if (savedInstanceState == null) web.postDelayed({ updater.check(true) }, 2500)
     }
 
     @Deprecated("Deprecated in Java")

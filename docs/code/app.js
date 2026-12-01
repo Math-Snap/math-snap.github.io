@@ -580,6 +580,14 @@ function renderMe(main){
   const r1 = el("div"); r1.style.cssText = "display:flex;align-items:center;gap:12px;flex-wrap:wrap"; r1.append(el("b", null, t("שפת האפליקציה", "App language"))); const s1 = el("div", "seg"); for (const [k, lb2] of [["he", "עברית"], ["en", "English"]]) { const b = el("button", S.ui === k ? "on" : "", lb2); b.type = "button"; b.onclick = () => setUi(k); s1.append(b); } r1.append(s1);
   const r2 = el("div"); r2.style.cssText = "display:flex;align-items:center;gap:12px;flex-wrap:wrap"; r2.append(el("b", null, t("שפת תכנות", "Programming language"))); const s2 = el("div", "seg"); s2.dir = "ltr"; for (const [k, lb2] of [["java", "Java"], ["cs", "C#"]]) { const b = el("button", S.lang === k ? "on" : "", lb2); b.type = "button"; b.onclick = () => { S.lang = k; store.set("lang", k); render(); }; s2.append(b); } r2.append(s2);
   set.append(r1, r2);
+  // inside the Android app: the version and a button to check for updates
+  if (window.CodeSnapAndroid) {
+    const row = el("div"); row.style.cssText = "display:flex;align-items:center;gap:12px;flex-wrap:wrap";
+    let v = ""; try { v = CodeSnapAndroid.version(); } catch (e) {}
+    row.append(el("b", null, t("גרסה ", "Version ") + v));
+    const up = el("button", "btn sm", t("בדיקת עדכונים", "Check for updates")); up.type = "button"; up.onclick = () => { try { CodeSnapAndroid.checkUpdate(); } catch (e) {} };
+    row.append(up); set.append(row);
+  }
   // on the website: a button to get the Android app (inside the app itself there's no need)
   if (location.host !== "appassets.androidplatform.net") {
     const dl = el("a", "btn go", t("📲 להורדת האפליקציה לאנדרואיד", "📲 Get the Android app")); dl.href = "https://github.com/Math-Snap/math-snap.github.io/releases/latest/download/CodeSnap.apk"; dl.style.cssText = "align-self:flex-start;text-decoration:none";

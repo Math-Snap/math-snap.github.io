@@ -73,6 +73,10 @@ jobs:
           code=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
           echo "{\"versionCode\": $code, \"versionName\": \"${{ steps.ver.outputs.name }}\"}" > version.json
           cat version.json
+          ccode=$(grep -oP 'versionCode = \K[0-9]+' codeapp/build.gradle.kts)
+          cname=$(grep -oP 'versionName = "\K[^"]+' codeapp/build.gradle.kts)
+          echo "{\"versionCode\": $ccode, \"versionName\": \"$cname\"}" > codesnap-version.json
+          cat codesnap-version.json
 
       - name: Keep the Android files for the release
         uses: actions/upload-artifact@v4
@@ -83,6 +87,7 @@ jobs:
             MathSnap-PlayStore.aab
             CodeSnap.apk
             CodeSnap-PlayStore.aab
+            codesnap-version.json
             version.json
           if-no-files-found: ignore
 
@@ -180,6 +185,7 @@ jobs:
             out/MathSnap.apk
             out/CodeSnap.apk
             out/CodeSnap-PlayStore.aab
+            out/codesnap-version.json
             out/version.json
             out/MathSnap-PlayStore.aab
             out/MathSnap-Setup.exe
