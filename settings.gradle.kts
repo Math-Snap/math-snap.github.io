@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "MathSnap"
 include(":app")
 include(":codeapp")   // Code Snap (computer science), its own app
+include(":engapp")    // English Snap, its own app

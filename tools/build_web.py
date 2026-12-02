@@ -97,10 +97,12 @@ icon(180, rounded=False).save(OUT / "apple-touch-icon.png")
 icon(512, pad=0.12, rounded=False).save(OUT / "icon-maskable-512.png")
 print("built", OUT)
 
-# ---- Code Snap (codesnap/ → docs/code/) ----
-CS_SRC = ROOT / "codesnap"
-CS_OUT = ROOT / "docs" / "code"
-if CS_SRC.exists():
+# ---- the other apps: Code Snap (codesnap/ → docs/code/), English Snap (englishsnap/ → docs/english/) ----
+for SRC_NAME, OUT_NAME in (("codesnap", "code"), ("englishsnap", "english")):
+    CS_SRC = ROOT / SRC_NAME
+    CS_OUT = ROOT / "docs" / OUT_NAME
+    if not CS_SRC.exists():
+        continue
     if CS_OUT.exists(): shutil.rmtree(CS_OUT)
     CS_OUT.mkdir(parents=True)
     hh = hashlib.sha1()

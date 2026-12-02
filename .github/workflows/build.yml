@@ -38,7 +38,7 @@ jobs:
           curl -fsSL -o app/src/main/assets/math.js https://cdn.jsdelivr.net/npm/mathjs@12.4.3/lib/browser/math.js
 
       - name: Test the solver
-        run: node tests/solver.test.js && node tests/pro.test.js && node tests/science.test.js && node tests/daily.test.js && node tests/proof.test.js && node tests/factor.test.js && node tests/courses.test.js && node tests/topics.test.js && node tests/coord.test.js && node tests/hebrew.test.js && node tests/classes.test.js && node tests/codesnap.test.js
+        run: node tests/solver.test.js && node tests/pro.test.js && node tests/science.test.js && node tests/daily.test.js && node tests/proof.test.js && node tests/factor.test.js && node tests/courses.test.js && node tests/topics.test.js && node tests/coord.test.js && node tests/hebrew.test.js && node tests/classes.test.js && node tests/codesnap.test.js && node tests/englishsnap.test.js
 
       - name: Build the APK
         run: gradle assembleDebug
@@ -47,6 +47,7 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk MathSnap.apk
           cp codeapp/build/outputs/apk/debug/codeapp-debug.apk CodeSnap.apk
+          cp engapp/build/outputs/apk/debug/engapp-debug.apk EnglishSnap.apk
 
       - name: Build the Google Play bundle (only when the upload key is set)
         env:
@@ -62,6 +63,7 @@ jobs:
           gradle bundleRelease
           cp app/build/outputs/bundle/release/app-release.aab MathSnap-PlayStore.aab
           cp codeapp/build/outputs/bundle/release/codeapp-release.aab CodeSnap-PlayStore.aab
+          cp engapp/build/outputs/bundle/release/engapp-release.aab EnglishSnap-PlayStore.aab
           rm -f "$RUNNER_TEMP/upload.jks"
 
       - name: Read the app version
@@ -77,6 +79,10 @@ jobs:
           cname=$(grep -oP 'versionName = "\K[^"]+' codeapp/build.gradle.kts)
           echo "{\"versionCode\": $ccode, \"versionName\": \"$cname\"}" > codesnap-version.json
           cat codesnap-version.json
+          ecode=$(grep -oP 'versionCode = \K[0-9]+' engapp/build.gradle.kts)
+          ename=$(grep -oP 'versionName = "\K[^"]+' engapp/build.gradle.kts)
+          echo "{\"versionCode\": $ecode, \"versionName\": \"$ename\"}" > englishsnap-version.json
+          cat englishsnap-version.json
 
       - name: Keep the Android files for the release
         uses: actions/upload-artifact@v4
@@ -88,6 +94,9 @@ jobs:
             CodeSnap.apk
             CodeSnap-PlayStore.aab
             codesnap-version.json
+            EnglishSnap.apk
+            EnglishSnap-PlayStore.aab
+            englishsnap-version.json
             version.json
           if-no-files-found: ignore
 
@@ -179,13 +188,16 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: Math Snap ${{ needs.build.outputs.version }} (build ${{ github.run_number }})
-          body: "Android: MathSnap.apk · Code Snap for Android: CodeSnap.apk · Windows: MathSnap-Setup.exe"
+          body: "Android: MathSnap.apk · Code Snap for Android: CodeSnap.apk · English Snap for Android: EnglishSnap.apk · Windows: MathSnap-Setup.exe"
           fail_on_unmatched_files: false
           files: |
             out/MathSnap.apk
             out/CodeSnap.apk
             out/CodeSnap-PlayStore.aab
             out/codesnap-version.json
+            out/EnglishSnap.apk
+            out/EnglishSnap-PlayStore.aab
+            out/englishsnap-version.json
             out/version.json
             out/MathSnap-PlayStore.aab
             out/MathSnap-Setup.exe
