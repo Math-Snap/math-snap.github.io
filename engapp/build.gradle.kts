@@ -13,8 +13,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // raise both when Code Snap changes, so the app offers the update
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // the app's screens are the files in englishsnap/, packed inside the app so it works offline
